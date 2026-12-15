@@ -1196,6 +1196,15 @@ ecs.registerComponent({
         const firstLegend = getLegend(currentLegendId)
         if (firstLegend) applyTotemToEntity(firstLegend)
         window.setTimeout(dismissSplash, 320)
+
+        // Safety fallback: if XR8 camera doesn't start within 2.2s (e.g. permission denied,
+        // in-app browser, or desktop), switch to 3D preview so the screen never stays dark.
+        window.setTimeout(() => {
+          if (isDisposed || isArCameraActive || isPlaced) return
+          placeLegend('preview-3d')
+          openLegend(currentLegendId, true)
+          showToast(UI_COPY[locale].cameraErrorTitle)
+        }, 2200)
       }
     })
 
