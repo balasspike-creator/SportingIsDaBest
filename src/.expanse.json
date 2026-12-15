@@ -1,0 +1,215 @@
+{
+  "objects": {
+    "47699d9e-18a5-4f88-a4f9-b8be92e8f74a": {
+      "components": {},
+      "geometry": null,
+      "id": "47699d9e-18a5-4f88-a4f9-b8be92e8f74a",
+      "light": {
+        "type": "ambient"
+      },
+      "material": null,
+      "name": "Ambient Light",
+      "position": [
+        10,
+        5,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "parentId": "88453035-dc0f-486d-868a-8ff7c2fda864",
+      "order": 0.4038940050501252
+    },
+    "a608ddd9-9379-464d-966f-5d8d8674c83c": {
+      "camera": {
+        "type": "perspective",
+        "xr": {
+          "desktop": "disabled",
+          "xrCameraType": "world",
+          "headset": "disabled",
+          "phone": "AR"
+        }
+      },
+      "components": {},
+      "geometry": null,
+      "id": "a608ddd9-9379-464d-966f-5d8d8674c83c",
+      "material": null,
+      "name": "Camera",
+      "position": [
+        0,
+        1.5,
+        3.65
+      ],
+      "rotation": [
+        -0.148315,
+        0,
+        0,
+        0.98894
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "parentId": "88453035-dc0f-486d-868a-8ff7c2fda864",
+      "order": 1.0308214152219775
+    },
+    "ac1989e3-3b71-49e2-a05f-e682aeb18c36": {
+      "components": {},
+      "geometry": null,
+      "id": "ac1989e3-3b71-49e2-a05f-e682aeb18c36",
+      "light": {
+        "intensity": 1,
+        "type": "directional"
+      },
+      "material": null,
+      "name": "Directional Light",
+      "position": [
+        20,
+        50,
+        10
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "parentId": "88453035-dc0f-486d-868a-8ff7c2fda864",
+      "order": 0.6644431107322474
+    },
+    "b74fb630-65ab-46e5-9383-2265c823e042": {
+      "id": "b74fb630-65ab-46e5-9383-2265c823e042",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "geometry": null,
+      "material": null,
+      "parentId": "88453035-dc0f-486d-868a-8ff7c2fda864",
+      "components": {
+        "3cea1a1e-d6a9-49be-8ea6-b833fdef3501": {
+          "id": "3cea1a1e-d6a9-49be-8ea6-b833fdef3501",
+          "name": "plaque-topics",
+          "parameters": {
+            "figureRoot": {
+              "type": "entity",
+              "id": "b74fb630-65ab-46e5-9383-2265c823e042"
+            },
+            "photoEntity": {
+              "type": "entity",
+              "id": "d5616cb2-8065-474c-9b9d-a20a16e834e9"
+            },
+            "imgPeyroteo": "assets/Fernando_Peyroteo_holding_the_Taa_do_Sculo.jpg",
+            "imgStromp": "assets/Francisco_Stromp.jpg",
+            "imgCarlosLopes": "assets/carlos-lopes.jpg"
+          }
+        }
+      },
+      "name": "AtletaRoot",
+      "order": 3.8168240449893727
+    },
+    "d5616cb2-8065-474c-9b9d-a20a16e834e9": {
+      "id": "d5616cb2-8065-474c-9b9d-a20a16e834e9",
+      "position": [
+        0,
+        0.92,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1.35,
+        1
+      ],
+      "geometry": {
+        "type": "plane",
+        "width": 1,
+        "height": 1
+      },
+      "material": {
+        "type": "unlit",
+        "color": "#FFFFFF",
+        "side": "double",
+        "forceTransparent": true
+      },
+      "parentId": "b74fb630-65ab-46e5-9383-2265c823e042",
+      "components": {},
+      "name": "FotoAtleta",
+      "order": 4.966255013942744
+    },
+    "2ef54c76-6597-4515-a484-c839ec51e543": {
+      "id": "2ef54c76-6597-4515-a484-c839ec51e543",
+      "position": [
+        0,
+        0.007,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.96,
+        0.014,
+        0.96
+      ],
+      "geometry": {
+        "type": "cylinder",
+        "radius": 0.5,
+        "height": 1
+      },
+      "material": {
+        "type": "basic",
+        "color": "#062b1c"
+      },
+      "parentId": "b74fb630-65ab-46e5-9383-2265c823e042",
+      "components": {},
+      "name": "BaseVerde",
+      "order": 6.337715168184147,
+      "shadow": {
+        "castShadow": true
+      }
+    }
+  },
+  "spaces": {
+    "88453035-dc0f-486d-868a-8ff7c2fda864": {
+      "id": "88453035-dc0f-486d-868a-8ff7c2fda864",
+      "name": "Default Space",
+      "activeCamera": "a608ddd9-9379-464d-966f-5d8d8674c83c"
+    }
+  },
+  "entrySpaceId": "88453035-dc0f-486d-868a-8ff7c2fda864"
+}

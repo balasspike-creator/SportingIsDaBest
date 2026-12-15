@@ -1,0 +1,1285 @@
+import * as ecs from '@8thwall/ecs'
+import { loadLegendsCatalog } from './data/loader'
+import { detectInitialLocale, pickText, saveLocale, UI_COPY } from './core/i18n'
+import { loadPassport, markLegendDiscovered, recordQuizResult, resetPassport } from './core/passport'
+import { analytics, getAnalyticsSummary } from './core/analytics'
+import { createVoiceController } from './core/voice'
+import { renderLegendTotem } from './ar/totem-renderer'
+import { createPedestalController } from './ar/pedestal'
+import { initImageTargetBridge } from './ar/image-targets'
+import { captureCommemorativePhoto, type CapturedPhoto } from './ui/photo-capture'
+import { UI_STYLES } from './ui/styles'
+import type { AnchorMode, LegendData, LegendsCatalog, Locale, XRImageTargetPose } from './types'
+
+const SHIELD_SVG = `
+<svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <path d="M32 4L10 12.5v17.2c0 16.2 9.4 25.3 22 29.8 12.6-4.5 22-13.6 22-29.8V12.5L32 4z" fill="#008057" stroke="#E6C25A" stroke-width="3"/>
+  <rect x="16" y="21" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.95"/>
+  <rect x="16" y="30" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.95"/>
+  <rect x="20" y="39" width="24" height="3.5" rx="1" fill="#E6C25A" fill-opacity="0.95"/>
+</svg>
+`
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function isLikelyDesktop(): boolean {
+  const ua = navigator.userAgent || ''
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+  const hasCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false
+  return !isMobileUa && !hasCoarsePointer
+}
+
+interface ComponentState {
+  cleanup: () => void
+  tick: (dtSec: number) => void
+}
+
+const stateMap = new Map<bigint, ComponentState>()
+
+ecs.registerComponent({
+  name: 'plaque-topics',
+  schema: {
+    figureRoot: ecs.eid,
+    photoEntity: ecs.eid,
+    // @asset
+    imgPeyroteo: ecs.string,
+    // @asset
+    imgStromp: ecs.string,
+    // @asset
+    imgCarlosLopes: ecs.string,
+  },
+  add: (world, component) => {
+    const config = component.schemaAttribute.get(component.eid)
+    const { figureRoot, photoEntity } = config
+
+    const schemaAssetOverrides: Record<string, string> = {
+      'placa-peyroteo': config.imgPeyroteo,
+      'placa-stromp': config.imgStromp,
+      'placa-carlos-lopes': config.imgCarlosLopes,
+    }
+
+    const params = new URLSearchParams(window.location.search)
+    const fieldMode = params.get('mode') === 'field'
+    const forcedPreview = params.get('mode') === 'preview'
+
+    let locale: Locale = detectInitialLocale()
+    let catalog: LegendsCatalog | null = null
+    let catalogSource: 'remote-cms' | 'local-json' | 'cache' | 'bundled' = 'bundled'
+    let currentLegendId = 'placa-peyroteo'
+    let currentTopicIndex = 0
+    let anchorMode: AnchorMode = 'none'
+    let isPlaced = false
+    let isMinimized = false
+    let isArCameraActive = false
+    let isDisposed = false
+    let imageTargetCount = 0
+    let activeTexture: any = null
+    let activeMaterial: any = null
+    let activeAspect = 0.71
+    let activeIsCutout = false
+    let renderToken = 0
+    let toastTimer: number | null = null
+    let activePhoto: CapturedPhoto | null = null
+    let activeModal: 'none' | 'quiz' | 'passport' | 'photo' | 'info' = 'none'
+    let elapsedSec = 0
+    let lastYawRad = 0
+    let previewYawRad = 0
+    let previewDragActive = false
+    let previewDragLastX = 0
+    let previewAutoSpin = true
+    let hasHiddenLegacyBase = false
+    let hasAttachedPedestal = false
+    let currentBasePos = { x: 0, y: 0, z: 0 }
+
+    const pedestal = createPedestalController()
+    const voice = createVoiceController()
+
+    if (figureRoot) {
+      ecs.Hidden.set(world, figureRoot)
+    }
+
+    // Clear previous overlay if simulator reloads
+    document.getElementById('sporting-plaque-style')?.remove()
+    document.getElementById('sporting-plaque-ui')?.remove()
+
+    const styleEl = document.createElement('style')
+    styleEl.id = 'sporting-plaque-style'
+    styleEl.textContent = UI_STYLES
+    document.head.appendChild(styleEl)
+
+    const uiRoot = document.createElement('div')
+    uiRoot.id = 'sporting-plaque-ui'
+    document.body.appendChild(uiRoot)
+
+    uiRoot.innerHTML = `
+      <header class="sp-topbar">
+        <div class="sp-brand-pill">
+          ${SHIELD_SVG}
+          <div class="sp-brand-copy">
+            <span class="sp-brand-title" id="sp-brand-tag">Museu AR</span>
+            <span class="sp-anchor-status"><i class="sp-status-dot is-idle" id="sp-status-dot"></i><span id="sp-status-label">SLAM</span></span>
+          </div>
+        </div>
+        <div class="sp-top-actions">
+          <button type="button" class="sp-icon-pill is-gold" id="sp-passport-btn" aria-label="Passaporte">
+            <span>★</span><span id="sp-passport-count">0/3</span>
+          </button>
+          <button type="button" class="sp-icon-pill" id="sp-lang-btn" aria-label="Idioma">PT</button>
+          <button type="button" class="sp-icon-pill" id="sp-photo-top-btn" aria-label="Foto">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </button>
+          <button type="button" class="sp-icon-pill" id="sp-info-btn" aria-label="Info">i</button>
+        </div>
+      </header>
+
+      <nav class="sp-switcher${fieldMode ? ' hidden' : ''}" id="sp-switcher" aria-label="Lendas"></nav>
+
+      <div class="sp-drag-hint hidden" id="sp-drag-hint"></div>
+
+      <div class="sp-reticle" id="sp-reticle" aria-hidden="true">
+        <div class="sp-reticle-corner tl"></div>
+        <div class="sp-reticle-corner tr"></div>
+        <div class="sp-reticle-corner bl"></div>
+        <div class="sp-reticle-corner br"></div>
+        <div class="sp-reticle-sweep"></div>
+        <div class="sp-reticle-caption">
+          <strong id="sp-scan-title"></strong>
+          <span id="sp-scan-sub"></span>
+        </div>
+      </div>
+
+      <button type="button" id="sp-place-btn" class="sp-place-btn">
+        <span aria-hidden="true">✦</span>
+        <span id="sp-place-label"></span>
+      </button>
+
+      <div id="sp-subtitle-bar" class="sp-subtitle-bar hidden" role="status" aria-live="polite">
+        <div class="sp-subtitle-meta">
+          <span id="sp-subtitle-status"></span>
+          <span class="sp-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <p class="sp-subtitle-text" id="sp-subtitle-text"></p>
+        <div class="sp-subtitle-progress"><div id="sp-subtitle-fill"></div></div>
+      </div>
+
+      <section id="sp-info-card" class="sp-card hidden" aria-label="Informação da Lenda">
+        <div class="sp-card-handle" id="sp-card-handle" role="button" tabindex="0" aria-label="Minimizar ou expandir"></div>
+        <div class="sp-card-header">
+          <div class="sp-card-title-wrap">
+            <span class="sp-card-eyebrow" id="sp-athlete-badge"></span>
+            <h2 class="sp-card-title" id="sp-athlete-name"></h2>
+            <span class="sp-card-years" id="sp-athlete-years"></span>
+          </div>
+          <div class="sp-card-ctrl-group">
+            <button type="button" id="sp-min-card" class="sp-round-btn" aria-label="Minimizar">−</button>
+            <button type="button" id="sp-close-card" class="sp-round-btn" aria-label="Fechar">✕</button>
+          </div>
+        </div>
+        <div class="sp-card-body">
+          <div class="sp-stats-row" id="sp-stats-row"></div>
+          <div class="sp-action-row">
+            <button type="button" class="sp-action-btn is-voice" id="sp-voice-btn">
+              <span id="sp-voice-icon">▶</span>
+              <span id="sp-voice-label"></span>
+            </button>
+            <button type="button" class="sp-action-btn" id="sp-quiz-btn">
+              <span>◆</span>
+              <span id="sp-quiz-label"></span>
+            </button>
+            <button type="button" class="sp-action-btn" id="sp-photo-btn">
+              <span>◉</span>
+              <span id="sp-photo-label"></span>
+            </button>
+          </div>
+          <div id="sp-topics-bar" class="sp-topics-bar" role="tablist"></div>
+          <p id="sp-topic-content" class="sp-topic-text" role="tabpanel"></p>
+          <blockquote class="sp-quote" id="sp-quote"></blockquote>
+          <a class="sp-cta-link" id="sp-cta-link" target="_blank" rel="noopener noreferrer">
+            <div>
+              <strong id="sp-cta-label"></strong>
+              <span id="sp-cta-sub"></span>
+            </div>
+            <span class="sp-cta-arrow" aria-hidden="true">↗</span>
+          </a>
+          <div class="sp-card-footer">
+            <button type="button" class="sp-nav-btn" id="sp-prev-btn"></button>
+            <div class="sp-dots" id="sp-dots"></div>
+            <button type="button" class="sp-nav-btn" id="sp-next-btn"></button>
+          </div>
+        </div>
+      </section>
+
+      <div id="sp-modal-root" class="hidden"></div>
+      <div id="sp-confetti-layer" class="sp-confetti-layer" aria-hidden="true"></div>
+      <div id="sp-toast" class="sp-toast hidden" role="status" aria-live="polite"></div>
+    `
+
+    const $ = <T extends HTMLElement>(id: string) => uiRoot.querySelector(`#${id}`) as T
+    const brandTagEl = $<HTMLSpanElement>('sp-brand-tag')
+    const statusDotEl = $<HTMLElement>('sp-status-dot')
+    const statusLabelEl = $<HTMLSpanElement>('sp-status-label')
+    const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
+    const passportCountEl = $<HTMLSpanElement>('sp-passport-count')
+    const langBtn = $<HTMLButtonElement>('sp-lang-btn')
+    const photoTopBtn = $<HTMLButtonElement>('sp-photo-top-btn')
+    const infoBtn = $<HTMLButtonElement>('sp-info-btn')
+    const switcherEl = $<HTMLElement>('sp-switcher')
+    const dragHintEl = $<HTMLDivElement>('sp-drag-hint')
+    const reticleEl = $<HTMLDivElement>('sp-reticle')
+    const scanTitleEl = $<HTMLElement>('sp-scan-title')
+    const scanSubEl = $<HTMLElement>('sp-scan-sub')
+    const placeBtn = $<HTMLButtonElement>('sp-place-btn')
+    const placeLabelEl = $<HTMLSpanElement>('sp-place-label')
+    const subtitleBarEl = $<HTMLDivElement>('sp-subtitle-bar')
+    const subtitleStatusEl = $<HTMLSpanElement>('sp-subtitle-status')
+    const subtitleTextEl = $<HTMLParagraphElement>('sp-subtitle-text')
+    const subtitleFillEl = $<HTMLDivElement>('sp-subtitle-fill')
+    const cardEl = $<HTMLElement>('sp-info-card')
+    const cardHandleEl = $<HTMLDivElement>('sp-card-handle')
+    const minCardBtn = $<HTMLButtonElement>('sp-min-card')
+    const closeCardBtn = $<HTMLButtonElement>('sp-close-card')
+    const athleteBadgeEl = $<HTMLSpanElement>('sp-athlete-badge')
+    const athleteNameEl = $<HTMLHeadingElement>('sp-athlete-name')
+    const athleteYearsEl = $<HTMLSpanElement>('sp-athlete-years')
+    const statsRowEl = $<HTMLDivElement>('sp-stats-row')
+    const voiceBtn = $<HTMLButtonElement>('sp-voice-btn')
+    const voiceIconEl = $<HTMLSpanElement>('sp-voice-icon')
+    const voiceLabelEl = $<HTMLSpanElement>('sp-voice-label')
+    const quizBtn = $<HTMLButtonElement>('sp-quiz-btn')
+    const quizLabelEl = $<HTMLSpanElement>('sp-quiz-label')
+    const photoBtn = $<HTMLButtonElement>('sp-photo-btn')
+    const photoLabelEl = $<HTMLSpanElement>('sp-photo-label')
+    const topicsBarEl = $<HTMLDivElement>('sp-topics-bar')
+    const topicContentEl = $<HTMLParagraphElement>('sp-topic-content')
+    const quoteEl = $<HTMLElement>('sp-quote')
+    const ctaLinkEl = $<HTMLAnchorElement>('sp-cta-link')
+    const ctaLabelEl = $<HTMLElement>('sp-cta-label')
+    const ctaSubEl = $<HTMLSpanElement>('sp-cta-sub')
+    const prevBtn = $<HTMLButtonElement>('sp-prev-btn')
+    const nextBtn = $<HTMLButtonElement>('sp-next-btn')
+    const dotsEl = $<HTMLDivElement>('sp-dots')
+    const modalRootEl = $<HTMLDivElement>('sp-modal-root')
+    const confettiLayerEl = $<HTMLDivElement>('sp-confetti-layer')
+    const toastEl = $<HTMLDivElement>('sp-toast')
+
+    const dismissSplash = () => {
+      const splash = document.getElementById('sp-boot-splash')
+      if (!splash) return
+      splash.classList.add('is-hidden')
+      window.setTimeout(() => splash.remove(), 500)
+    }
+
+    const showToast = (msg: string) => {
+      if (toastTimer !== null) window.clearTimeout(toastTimer)
+      toastEl.textContent = msg
+      toastEl.classList.remove('hidden')
+      toastTimer = window.setTimeout(() => {
+        toastEl.classList.add('hidden')
+      }, 2600)
+    }
+
+    const spawnConfetti = () => {
+      const colors = ['#00A859', '#4ade80', '#E6C25A', '#ffffff', '#34d399']
+      for (let i = 0; i < 36; i += 1) {
+        const piece = document.createElement('i')
+        piece.className = 'sp-confetti'
+        piece.style.left = `${Math.random() * 100}%`
+        piece.style.background = colors[i % colors.length]
+        piece.style.animationDelay = `${Math.random() * 0.45}s`
+        piece.style.transform = `rotate(${Math.random() * 360}deg)`
+        confettiLayerEl.appendChild(piece)
+        window.setTimeout(() => piece.remove(), 2600)
+      }
+    }
+
+    const getLegend = (id: string): LegendData | undefined =>
+      catalog?.legends.find(l => l.id === id) || catalog?.legends[0]
+
+    const syncSubtitleOffset = () => {
+      if (cardEl.classList.contains('hidden')) {
+        uiRoot.style.setProperty('--sp-card-offset', '92px')
+      } else {
+        const rect = cardEl.getBoundingClientRect()
+        const offset = Math.max(96, Math.round(rect.height + 24))
+        uiRoot.style.setProperty('--sp-card-offset', `${offset}px`)
+      }
+    }
+
+    const updateTopChrome = () => {
+      const t = UI_COPY[locale]
+      const passport = loadPassport()
+      const total = catalog?.legends.length || 3
+      brandTagEl.textContent = t.brandTag
+      langBtn.textContent = locale.toUpperCase()
+      passportCountEl.textContent = `${passport.discovered.length}/${total}`
+      scanTitleEl.textContent = t.scanHintTitle
+      scanSubEl.textContent = t.scanHintSub
+      dragHintEl.textContent = t.previewDragHint
+      placeLabelEl.textContent = isPlaced ? t.repositionCta : t.placeCta
+
+      if (anchorMode === 'image-target-slam') {
+        statusDotEl.classList.remove('is-idle')
+        statusLabelEl.textContent = t.badgeImageTarget
+      } else if (anchorMode === 'manual-slam') {
+        statusDotEl.classList.remove('is-idle')
+        statusLabelEl.textContent = t.badgeManualSlam
+      } else if (anchorMode === 'preview-3d') {
+        statusDotEl.classList.remove('is-idle')
+        statusLabelEl.textContent = t.badgePreview3d
+      } else {
+        statusDotEl.classList.add('is-idle')
+        statusLabelEl.textContent = imageTargetCount > 0 ? `${imageTargetCount} TARGETS` : 'SLAM'
+      }
+    }
+
+    const renderSwitcher = () => {
+      if (!catalog) return
+      const passport = loadPassport()
+      switcherEl.innerHTML = ''
+      catalog.legends.forEach((legend) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = legend.id === currentLegendId ? 'sp-switch-btn active' : 'sp-switch-btn'
+        const discovered = passport.discovered.includes(legend.id)
+        const solved = passport.quizzesSolved.includes(legend.id)
+        btn.innerHTML = `${escapeHtml(legend.shortName)}${solved ? ' <span class="sp-switch-check">★</span>' : discovered ? ' <span class="sp-switch-check">✓</span>' : ''}`
+        btn.addEventListener('click', () => {
+          if (!isPlaced) {
+            placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
+          }
+          openLegend(legend.id)
+        })
+        switcherEl.appendChild(btn)
+      })
+    }
+
+    const disposeTotemTexture = () => {
+      if (activeTexture) {
+        try { activeTexture.dispose() } catch { /* ignore */ }
+        activeTexture = null
+      }
+      if (activeMaterial) {
+        try { activeMaterial.dispose() } catch { /* ignore */ }
+        activeMaterial = null
+      }
+    }
+
+    const hideLegacyBaseCylinder = () => {
+      if (hasHiddenLegacyBase || !figureRoot) return
+      try {
+        for (const child of world.getChildren(figureRoot)) {
+          if (child === photoEntity) continue
+          ecs.Hidden.set(world, child)
+          hasHiddenLegacyBase = true
+        }
+      } catch {
+        // Ignore if children not enumerated yet
+      }
+    }
+
+    const ensurePedestalAttached = () => {
+      if (hasAttachedPedestal || !figureRoot || !window.THREE) return
+      const rootObj = world.three?.entityToObject?.get(figureRoot)
+      if (!rootObj) return
+      hideLegacyBaseCylinder()
+      pedestal.attach(rootObj, window.THREE)
+      world.three?.notifyChanged?.(rootObj)
+      hasAttachedPedestal = true
+    }
+
+    const applyTotemToEntity = async (legend: LegendData) => {
+      const token = ++renderToken
+      const overrideSrc =
+        catalogSource === 'remote-cms'
+          ? legend.imageUrl
+          : schemaAssetOverrides[legend.id] || legend.imageUrl
+
+      pedestal.setAccentColor(legend.accentColor)
+      const rendered = await renderLegendTotem(legend, locale, overrideSrc)
+      if (isDisposed || token !== renderToken || !photoEntity) return
+
+      activeAspect = rendered.aspect
+      activeIsCutout = rendered.isCutout
+      const targetHeight = activeIsCutout ? 1.56 : 1.48
+      const targetWidth = targetHeight * activeAspect
+      ecs.Scale.set(world, photoEntity, { x: targetWidth, y: targetHeight, z: 1 })
+      ecs.Position.set(world, photoEntity, {
+        x: 0,
+        y: activeIsCutout ? targetHeight * 0.5 + 0.02 : targetHeight * 0.5 + 0.1,
+        z: 0,
+      })
+
+      const three = window.THREE
+      const getPhotoMesh = () => {
+        const obj = world.three?.entityToObject?.get(photoEntity)
+        if (!obj) return null
+        if (obj.isMesh) return obj
+        let found: any = null
+        if (typeof obj.traverse === 'function') {
+          obj.traverse((node: any) => {
+            if (!found && node.isMesh) found = node
+          })
+        }
+        return found
+      }
+
+      let targetMesh = getPhotoMesh()
+      if (!targetMesh && three) {
+        // Wait briefly for ECS to mount the mesh before falling back
+        await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())))
+        if (isDisposed || token !== renderToken) return
+        targetMesh = getPhotoMesh()
+      }
+
+      if (three && targetMesh) {
+        disposeTotemTexture()
+        const texture = new three.CanvasTexture(rendered.canvas)
+        texture.colorSpace = three.SRGBColorSpace || 'srgb'
+        texture.anisotropy = Math.min(8, world.three?.renderer?.capabilities?.getMaxAnisotropy?.() || 4)
+        texture.needsUpdate = true
+        const mat = new three.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          opacity: 1,
+          side: three.DoubleSide,
+          depthWrite: !activeIsCutout,
+        })
+        targetMesh.material = mat
+        targetMesh.renderOrder = 4
+        world.three?.notifyChanged?.(targetMesh)
+        activeTexture = texture
+        activeMaterial = mat
+        return
+      }
+
+      // Safe fallback to ECS UnlitMaterial if Three mesh isn't mounted yet
+      ecs.UnlitMaterial.set(world, photoEntity, {
+        r: 255,
+        g: 255,
+        b: 255,
+        textureSrc: overrideSrc,
+        opacity: 1,
+        side: 'double',
+        forceTransparent: true,
+      })
+    }
+
+    const computeYawToCamera = (posX: number, posZ: number): number => {
+      const camEid = world.camera.getActiveEid()
+      if (!camEid) return 0
+      const camMat = ecs.math.mat4.i()
+      world.getWorldTransform(camEid, camMat)
+      const camPos = ecs.math.vec3.zero()
+      camMat.decomposeT(camPos)
+      return Math.atan2(camPos.x - posX, camPos.z - posZ)
+    }
+
+    const applyRootRotation = (yaw: number) => {
+      if (!figureRoot) return
+      lastYawRad = yaw
+      ecs.Quaternion.set(world, figureRoot, {
+        x: 0,
+        y: Math.sin(yaw / 2),
+        z: 0,
+        w: Math.cos(yaw / 2),
+      })
+    }
+
+    const placeLegend = (mode: AnchorMode, targetPose?: XRImageTargetPose) => {
+      if (!figureRoot) return
+      anchorMode = mode
+
+      if (mode === 'preview-3d') {
+        document.body.classList.add('sp-preview-mode')
+        const camEid = world.camera.getActiveEid()
+        if (camEid) {
+          const camMat = ecs.math.mat4.i()
+          world.getWorldTransform(camEid, camMat)
+          const camPos = ecs.math.vec3.zero()
+          const camQuat = ecs.math.quat.zero()
+          camMat.decomposeT(camPos)
+          camMat.decomposeR(camQuat)
+          const { x: qx, y: qy, z: qz, w: qw } = camQuat
+          const fx = -2 * (qx * qz + qw * qy)
+          const fz = -1 + 2 * (qx * qx + qy * qy)
+          const len = Math.hypot(fx, fz)
+          const dirX = len > 0.001 ? fx / len : 0
+          const dirZ = len > 0.001 ? fz / len : -1
+          currentBasePos = {
+            x: camPos.x + dirX * 2.2,
+            y: 0,
+            z: camPos.z + dirZ * 2.2,
+          }
+          ecs.Position.set(world, figureRoot, currentBasePos)
+          previewYawRad = Math.atan2(camPos.x - currentBasePos.x, camPos.z - currentBasePos.z)
+          applyRootRotation(previewYawRad)
+        } else {
+          currentBasePos = { x: 0, y: 0, z: 0 }
+          ecs.Position.set(world, figureRoot, currentBasePos)
+          previewYawRad = 0
+          applyRootRotation(0)
+        }
+        dragHintEl.classList.remove('hidden')
+      } else if (mode === 'image-target-slam' && targetPose) {
+        document.body.classList.remove('sp-preview-mode')
+        currentBasePos = {
+          x: targetPose.position.x,
+          y: targetPose.position.y,
+          z: targetPose.position.z,
+        }
+        ecs.Position.set(world, figureRoot, currentBasePos)
+        applyRootRotation(computeYawToCamera(currentBasePos.x, currentBasePos.z))
+        dragHintEl.classList.add('hidden')
+      } else {
+        document.body.classList.remove('sp-preview-mode')
+        const camEid = world.camera.getActiveEid()
+        if (camEid) {
+          const camMat = ecs.math.mat4.i()
+          world.getWorldTransform(camEid, camMat)
+          const camPos = ecs.math.vec3.zero()
+          const camQuat = ecs.math.quat.zero()
+          camMat.decomposeT(camPos)
+          camMat.decomposeR(camQuat)
+
+          const { x: qx, y: qy, z: qz, w: qw } = camQuat
+          const fx = -2 * (qx * qz + qw * qy)
+          const fz = -1 + 2 * (qx * qx + qy * qy)
+          const len = Math.hypot(fx, fz)
+          const dirX = len > 0.001 ? fx / len : 0
+          const dirZ = len > 0.001 ? fz / len : -1
+          const dist = 1.95
+          currentBasePos = {
+            x: camPos.x + dirX * dist,
+            y: 0,
+            z: camPos.z + dirZ * dist,
+          }
+          ecs.Position.set(world, figureRoot, currentBasePos)
+          applyRootRotation(Math.atan2(camPos.x - currentBasePos.x, camPos.z - currentBasePos.z))
+        }
+        dragHintEl.classList.add('hidden')
+      }
+
+      ecs.Hidden.remove(world, figureRoot)
+      isPlaced = true
+      reticleEl.classList.add('hidden')
+      placeBtn.classList.add('hidden')
+      ensurePedestalAttached()
+      pedestal.triggerEntrance()
+      updateTopChrome()
+    }
+
+    const stopVoiceUi = () => {
+      voice.stop()
+      pedestal.setVoiceActive(false)
+      voiceBtn.classList.remove('playing')
+      voiceIconEl.textContent = '▶'
+      voiceLabelEl.textContent = UI_COPY[locale].listenLegend
+      subtitleBarEl.classList.add('hidden')
+      subtitleFillEl.style.width = '0%'
+    }
+
+    const renderCardContent = (legend: LegendData) => {
+      const t = UI_COPY[locale]
+      const passport = loadPassport()
+      const solved = passport.quizzesSolved.includes(legend.id)
+
+      athleteBadgeEl.textContent = `${pickText(legend.badge, locale)} · ${pickText(legend.locationZone, locale)}`
+      athleteNameEl.textContent = legend.name
+      athleteYearsEl.textContent = pickText(legend.yearsLabel, locale)
+
+      statsRowEl.innerHTML = legend.stats
+        .slice(0, 3)
+        .map(s => `<div class="sp-stat-box"><strong>${escapeHtml(s.value)}</strong><span>${escapeHtml(pickText(s.label, locale))}</span></div>`)
+        .join('')
+
+      voiceLabelEl.textContent = voice.isPlaying() ? t.stopListening : t.listenLegend
+      quizBtn.classList.toggle('is-solved', solved)
+      quizLabelEl.textContent = solved ? t.quizSolved : t.quizBtn
+      photoLabelEl.textContent = t.photoBtn
+      minCardBtn.textContent = isMinimized ? '+' : '−'
+      minCardBtn.setAttribute('aria-label', isMinimized ? t.expand : t.minimize)
+      closeCardBtn.setAttribute('aria-label', t.close)
+
+      // Topic chips
+      topicsBarEl.innerHTML = ''
+      const clampedIdx = Math.min(currentTopicIndex, Math.max(0, legend.topics.length - 1))
+      currentTopicIndex = clampedIdx
+      legend.topics.forEach((topic, idx) => {
+        const chip = document.createElement('button')
+        chip.type = 'button'
+        chip.role = 'tab'
+        chip.setAttribute('aria-selected', idx === clampedIdx ? 'true' : 'false')
+        chip.className = idx === clampedIdx ? 'sp-topic-chip active' : 'sp-topic-chip'
+        chip.textContent = pickText(topic.title, locale)
+        chip.addEventListener('click', () => {
+          currentTopicIndex = idx
+          topicsBarEl.querySelectorAll('.sp-topic-chip').forEach((el, i) => {
+            el.classList.toggle('active', i === idx)
+            el.setAttribute('aria-selected', i === idx ? 'true' : 'false')
+          })
+          topicContentEl.style.opacity = '0.25'
+          window.setTimeout(() => {
+            topicContentEl.textContent = pickText(topic.text, locale)
+            topicContentEl.style.opacity = '1'
+            syncSubtitleOffset()
+          }, 90)
+          analytics.track('topic_viewed', legend.id, topic.id)
+        })
+        topicsBarEl.appendChild(chip)
+      })
+      topicContentEl.textContent = pickText(legend.topics[clampedIdx].text, locale)
+
+      quoteEl.innerHTML = `“${escapeHtml(pickText(legend.quote.text, locale))}”<small>${escapeHtml(pickText(legend.quote.context, locale))}</small>`
+
+      ctaLinkEl.href = legend.cta.url
+      ctaLabelEl.textContent = pickText(legend.cta.label, locale)
+      ctaSubEl.textContent = pickText(legend.cta.sublabel, locale)
+
+      prevBtn.textContent = `‹ ${t.prevLegend}`
+      nextBtn.textContent = `${t.nextLegend} ›`
+
+      if (catalog) {
+        dotsEl.innerHTML = catalog.legends
+          .map(l => `<span class="sp-dot${l.id === legend.id ? ' active' : ''}"></span>`)
+          .join('')
+      }
+
+      cardEl.classList.toggle('is-minimized', isMinimized)
+      cardEl.classList.remove('hidden')
+      placeBtn.classList.add('hidden')
+      window.requestAnimationFrame(syncSubtitleOffset)
+    }
+
+    const openLegend = (legendId: string, skipDiscoveryAnim = false) => {
+      const legend = getLegend(legendId)
+      if (!legend || !catalog) return
+
+      const switched = legend.id !== currentLegendId
+      if (switched) {
+        stopVoiceUi()
+        currentTopicIndex = 0
+      }
+
+      currentLegendId = legend.id
+      if (!skipDiscoveryAnim) {
+        pedestal.triggerEntrance()
+      }
+      applyTotemToEntity(legend)
+      renderCardContent(legend)
+      renderSwitcher()
+
+      const { isNewDiscovery, justCompleted } = markLegendDiscovered(legend.id, catalog.legends.length)
+      updateTopChrome()
+      analytics.track('plaque_opened', legend.id)
+
+      if (justCompleted) {
+        spawnConfetti()
+        showToast(UI_COPY[locale].passportRewardTitle)
+      } else if (isNewDiscovery && !skipDiscoveryAnim) {
+        showToast(`★ ${legend.shortName} · ${UI_COPY[locale].passportUnlocked}`)
+      }
+    }
+
+    const stepLegend = (delta: number) => {
+      if (!catalog || catalog.legends.length < 2) return
+      const idx = catalog.legends.findIndex(l => l.id === currentLegendId)
+      const nextIdx = (idx + delta + catalog.legends.length) % catalog.legends.length
+      if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
+      openLegend(catalog.legends[nextIdx].id)
+    }
+
+    const closeModal = () => {
+      activeModal = 'none'
+      modalRootEl.classList.add('hidden')
+      modalRootEl.innerHTML = ''
+      if (activePhoto) {
+        URL.revokeObjectURL(activePhoto.url)
+        activePhoto = null
+      }
+    }
+
+    const openQuizModal = () => {
+      const legend = getLegend(currentLegendId)
+      if (!legend || !catalog) return
+      const t = UI_COPY[locale]
+      activeModal = 'quiz'
+      modalRootEl.classList.remove('hidden')
+
+      const optionsHtml = legend.quiz.options[locale]
+        .map((opt, idx) => `<button type="button" class="sp-quiz-opt" data-idx="${idx}">${escapeHtml(opt)}</button>`)
+        .join('')
+
+      modalRootEl.innerHTML = `
+        <div class="sp-modal-backdrop" id="sp-modal-bg">
+          <div class="sp-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.quizTitle)}">
+            <div class="sp-modal-head">
+              <div>
+                <h3>${escapeHtml(t.quizTitle)}</h3>
+                <p>${escapeHtml(legend.name)}</p>
+              </div>
+              <button type="button" class="sp-round-btn" id="sp-modal-close" aria-label="${escapeHtml(t.close)}">✕</button>
+            </div>
+            <p class="sp-quiz-q">${escapeHtml(pickText(legend.quiz.question, locale))}</p>
+            <div class="sp-quiz-options">${optionsHtml}</div>
+            <div class="sp-quiz-feedback hidden" id="sp-quiz-fb"></div>
+          </div>
+        </div>
+      `
+
+      modalRootEl.querySelector('#sp-modal-close')?.addEventListener('click', closeModal)
+      modalRootEl.querySelector('#sp-modal-bg')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeModal()
+      })
+
+      const fb = modalRootEl.querySelector('#sp-quiz-fb') as HTMLDivElement
+      modalRootEl.querySelectorAll<HTMLButtonElement>('.sp-quiz-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosen = Number(btn.dataset.idx)
+          const correct = chosen === legend.quiz.correctIndex
+          btn.classList.toggle('is-correct', correct)
+          btn.classList.toggle('is-wrong', !correct)
+          fb.classList.remove('hidden')
+          fb.classList.toggle('is-error', !correct)
+
+          if (correct) {
+            const { newlySolved, allSolved } = recordQuizResult(legend.id, true, catalog!.legends.length)
+            fb.textContent = `${t.quizCorrectBadge} ${pickText(legend.quiz.explanation, locale)}`
+            analytics.track('quiz_answered', legend.id, 'correct')
+            if (newlySolved || allSolved) {
+              spawnConfetti()
+            }
+            updateTopChrome()
+            renderSwitcher()
+            renderCardContent(legend)
+            modalRootEl.querySelectorAll<HTMLButtonElement>('.sp-quiz-opt').forEach((b) => {
+              b.disabled = true
+            })
+          } else {
+            recordQuizResult(legend.id, false, catalog!.legends.length)
+            fb.textContent = t.quizWrongTry
+            analytics.track('quiz_answered', legend.id, 'wrong')
+          }
+        })
+      })
+    }
+
+    const openPassportModal = () => {
+      if (!catalog) return
+      const t = UI_COPY[locale]
+      const passport = loadPassport()
+      const total = catalog.legends.length
+      const pct = Math.round((passport.discovered.length / Math.max(1, total)) * 100)
+      const allFound = passport.discovered.length >= total
+      activeModal = 'passport'
+      analytics.track('passport_opened')
+      modalRootEl.classList.remove('hidden')
+
+      const rowsHtml = catalog.legends
+        .map((legend) => {
+          const found = passport.discovered.includes(legend.id)
+          const solved = passport.quizzesSolved.includes(legend.id)
+          const badge = solved ? '★ Quiz ✓' : found ? t.passportUnlocked : t.passportLocked
+          return `
+            <div class="sp-stamp-row${found ? ' is-discovered' : ''}" data-legend="${escapeHtml(legend.id)}">
+              <div>
+                <strong>${escapeHtml(legend.name)}</strong>
+                <span>${escapeHtml(pickText(legend.locationZone, locale))} · ${escapeHtml(legend.era)}</span>
+              </div>
+              <span class="sp-stamp-badge${found ? ' is-ok' : ''}">${escapeHtml(badge)}</span>
+            </div>
+          `
+        })
+        .join('')
+
+      const rewardHtml = allFound
+        ? `
+          <div class="sp-reward-box">
+            <strong>★ ${escapeHtml(t.passportRewardTitle)}</strong>
+            <p>${escapeHtml(t.passportRewardDesc)}</p>
+            <span class="sp-reward-code">${escapeHtml(t.passportRewardDemoTag)}</span>
+          </div>
+        `
+        : ''
+
+      modalRootEl.innerHTML = `
+        <div class="sp-modal-backdrop" id="sp-modal-bg">
+          <div class="sp-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.passportTitle)}">
+            <div class="sp-modal-head">
+              <div>
+                <h3>${escapeHtml(t.passportTitle)}</h3>
+                <p>${passport.discovered.length}/${total} ${escapeHtml(t.passportProgress)}</p>
+              </div>
+              <button type="button" class="sp-round-btn" id="sp-modal-close" aria-label="${escapeHtml(t.close)}">✕</button>
+            </div>
+            <div class="sp-passport-bar"><div style="width:${pct}%"></div></div>
+            <div class="sp-passport-grid">${rowsHtml}</div>
+            ${rewardHtml}
+          </div>
+        </div>
+      `
+
+      modalRootEl.querySelector('#sp-modal-close')?.addEventListener('click', closeModal)
+      modalRootEl.querySelector('#sp-modal-bg')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeModal()
+      })
+      modalRootEl.querySelectorAll<HTMLElement>('.sp-stamp-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          const id = row.dataset.legend
+          closeModal()
+          if (id) {
+            if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
+            openLegend(id)
+          }
+        })
+      })
+    }
+
+    const handleCapturePhoto = async () => {
+      const legend = getLegend(currentLegendId)
+      if (!legend) return
+      const t = UI_COPY[locale]
+      try {
+        if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
+        const captured = await captureCommemorativePhoto(
+          world,
+          legend,
+          locale,
+          t.photoFrameSub,
+          isArCameraActive
+        )
+        activePhoto = captured
+        activeModal = 'photo'
+        analytics.track('photo_captured', legend.id)
+        modalRootEl.classList.remove('hidden')
+
+        const canShareFile = (() => {
+          try {
+            const file = new File([captured.blob], captured.filename, { type: 'image/png' })
+            return typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+          } catch {
+            return false
+          }
+        })()
+
+        modalRootEl.innerHTML = `
+          <div class="sp-modal-backdrop" id="sp-modal-bg">
+            <div class="sp-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.photoTitle)}">
+              <div class="sp-modal-head">
+                <div>
+                  <h3>${escapeHtml(t.photoTitle)}</h3>
+                  <p>${escapeHtml(legend.name)} · ${escapeHtml(legend.era)}</p>
+                </div>
+                <button type="button" class="sp-round-btn" id="sp-modal-close" aria-label="${escapeHtml(t.close)}">✕</button>
+              </div>
+              <img class="sp-photo-preview" src="${captured.url}" alt="${escapeHtml(legend.name)}" />
+              <div class="sp-modal-actions">
+                ${canShareFile ? `<button type="button" class="sp-btn-primary" id="sp-share-photo">${escapeHtml(t.photoShare)}</button>` : ''}
+                <button type="button" class="${canShareFile ? 'sp-btn-secondary' : 'sp-btn-primary'}" id="sp-save-photo">${escapeHtml(t.photoSave)}</button>
+                <button type="button" class="sp-btn-secondary" id="sp-back-ar">${escapeHtml(t.photoBack)}</button>
+              </div>
+            </div>
+          </div>
+        `
+
+        modalRootEl.querySelector('#sp-modal-close')?.addEventListener('click', closeModal)
+        modalRootEl.querySelector('#sp-back-ar')?.addEventListener('click', closeModal)
+        modalRootEl.querySelector('#sp-modal-bg')?.addEventListener('click', (e) => {
+          if (e.target === e.currentTarget) closeModal()
+        })
+
+        modalRootEl.querySelector('#sp-save-photo')?.addEventListener('click', () => {
+          const a = document.createElement('a')
+          a.href = captured.url
+          a.download = captured.filename
+          a.click()
+        })
+
+        modalRootEl.querySelector('#sp-share-photo')?.addEventListener('click', async () => {
+          try {
+            const file = new File([captured.blob], captured.filename, { type: 'image/png' })
+            await navigator.share({
+              files: [file],
+              title: `${legend.name} · Museu Sporting AR`,
+              text: pickText(legend.quote.text, locale),
+            })
+            analytics.track('photo_shared', legend.id)
+          } catch {
+            // User canceled share sheet
+          }
+        })
+      } catch {
+        showToast('Erro ao capturar fotografia.')
+      }
+    }
+
+    const openInfoModal = () => {
+      if (!catalog) return
+      const t = UI_COPY[locale]
+      analytics.flushDwell()
+      const summary = getAnalyticsSummary()
+      activeModal = 'info'
+      modalRootEl.classList.remove('hidden')
+
+      const totalViews = Object.values(summary.legendViews).reduce((a, b) => a + b, 0)
+      const sourceLabel =
+        catalogSource === 'remote-cms'
+          ? t.sourceRemote
+          : catalogSource === 'local-json'
+            ? t.sourceLocal
+            : catalogSource === 'cache'
+              ? t.sourceCache
+              : t.sourceBundled
+
+      const creditsHtml = catalog.legends
+        .map((l) => {
+          const link = l.photoLicenseUrl
+            ? ` (<a href="${escapeHtml(l.photoLicenseUrl)}" target="_blank" rel="noopener noreferrer">fonte</a>)`
+            : ''
+          return `<div class="sp-credit-line"><strong>${escapeHtml(l.shortName)}:</strong> ${escapeHtml(l.photoCredit)}${link}</div>`
+        })
+        .join('')
+
+      modalRootEl.innerHTML = `
+        <div class="sp-modal-backdrop" id="sp-modal-bg">
+          <div class="sp-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.infoTitle)}">
+            <div class="sp-modal-head">
+              <div>
+                <h3>${escapeHtml(t.infoTitle)}</h3>
+                <p>${escapeHtml(pickText(catalog.venue, locale))}</p>
+              </div>
+              <button type="button" class="sp-round-btn" id="sp-modal-close" aria-label="${escapeHtml(t.close)}">✕</button>
+            </div>
+            <div class="sp-info-section">
+              <h4>${escapeHtml(t.infoAnalyticsLabel)}</h4>
+              <div class="sp-metrics-grid">
+                <div class="sp-metric-cell"><strong>${totalViews}</strong><span>${escapeHtml(t.statViews)}</span></div>
+                <div class="sp-metric-cell"><strong>${summary.voicePlays}</strong><span>${escapeHtml(t.statVoice)}</span></div>
+                <div class="sp-metric-cell"><strong>${summary.quizzesSolved}</strong><span>${escapeHtml(t.statQuizzes)}</span></div>
+                <div class="sp-metric-cell"><strong>${summary.photosCaptured}</strong><span>${escapeHtml(t.statPhotos)}</span></div>
+                <div class="sp-metric-cell"><strong>${summary.ctaClicks}</strong><span>${escapeHtml(t.statCta)}</span></div>
+                <div class="sp-metric-cell"><strong>${summary.totalEvents}</strong><span>Total eventos</span></div>
+              </div>
+            </div>
+            <div class="sp-info-section">
+              <h4>${escapeHtml(t.infoCmsLabel)}</h4>
+              <div class="sp-credit-line">${escapeHtml(sourceLabel)} · v${escapeHtml(catalog.version)}</div>
+              <div class="sp-credit-line">Image Targets ativos: <strong>${imageTargetCount}</strong></div>
+            </div>
+            <div class="sp-info-section">
+              <h4>${escapeHtml(t.infoCreditsLabel)}</h4>
+              ${creditsHtml}
+            </div>
+            <div class="sp-modal-actions">
+              <button type="button" class="sp-btn-primary" id="sp-share-url">${escapeHtml(t.infoShareLabel)}</button>
+              <button type="button" class="sp-btn-secondary" id="sp-reset-all">${escapeHtml(t.infoResetLabel)}</button>
+            </div>
+          </div>
+        </div>
+      `
+
+      modalRootEl.querySelector('#sp-modal-close')?.addEventListener('click', closeModal)
+      modalRootEl.querySelector('#sp-modal-bg')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeModal()
+      })
+      modalRootEl.querySelector('#sp-share-url')?.addEventListener('click', async () => {
+        const shareUrl = window.location.href
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: 'Museu Sporting AR', url: shareUrl })
+            return
+          } catch {
+            // Fall back to clipboard
+          }
+        }
+        try {
+          await navigator.clipboard.writeText(shareUrl)
+          showToast(t.linkCopied)
+        } catch {
+          showToast(shareUrl)
+        }
+      })
+      modalRootEl.querySelector('#sp-reset-all')?.addEventListener('click', () => {
+        resetPassport()
+        analytics.reset()
+        updateTopChrome()
+        renderSwitcher()
+        const legend = getLegend(currentLegendId)
+        if (legend) renderCardContent(legend)
+        showToast(t.infoResetDone)
+        closeModal()
+      })
+    }
+
+    // UI Listeners
+    placeBtn.addEventListener('click', () => {
+      placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
+      openLegend(currentLegendId)
+    })
+
+    const toggleMinimize = () => {
+      isMinimized = !isMinimized
+      const legend = getLegend(currentLegendId)
+      if (legend) renderCardContent(legend)
+    }
+
+    minCardBtn.addEventListener('click', toggleMinimize)
+    cardHandleEl.addEventListener('click', toggleMinimize)
+    cardHandleEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        toggleMinimize()
+      }
+    })
+
+    closeCardBtn.addEventListener('click', () => {
+      stopVoiceUi()
+      cardEl.classList.add('hidden')
+      placeBtn.classList.remove('hidden')
+      updateTopChrome()
+      syncSubtitleOffset()
+    })
+
+    voiceBtn.addEventListener('click', () => {
+      const legend = getLegend(currentLegendId)
+      if (!legend) return
+      const t = UI_COPY[locale]
+      if (voice.isPlaying()) {
+        stopVoiceUi()
+        return
+      }
+      pedestal.setVoiceActive(true)
+      voiceBtn.classList.add('playing')
+      voiceIconEl.textContent = '■'
+      voiceLabelEl.textContent = t.stopListening
+      subtitleStatusEl.textContent = t.voiceActive
+      subtitleBarEl.classList.remove('hidden')
+      syncSubtitleOffset()
+      analytics.track('voice_played', legend.id)
+
+      voice.play(pickText(legend.voiceScript, locale), locale, legend.audioUrl, {
+        onCaption: (caption, progress) => {
+          subtitleTextEl.textContent = caption
+          subtitleFillEl.style.width = `${Math.round(progress * 100)}%`
+        },
+        onFallbackMode: () => {
+          subtitleStatusEl.textContent = t.voiceNoSpeech
+        },
+        onEnd: (completed) => {
+          pedestal.setVoiceActive(false)
+          voiceBtn.classList.remove('playing')
+          voiceIconEl.textContent = '▶'
+          voiceLabelEl.textContent = UI_COPY[locale].listenLegend
+          subtitleBarEl.classList.add('hidden')
+          if (completed) {
+            analytics.track('voice_completed', legend.id)
+          }
+        },
+      })
+    })
+
+    quizBtn.addEventListener('click', openQuizModal)
+    photoBtn.addEventListener('click', handleCapturePhoto)
+    photoTopBtn.addEventListener('click', handleCapturePhoto)
+    passportBtn.addEventListener('click', openPassportModal)
+    infoBtn.addEventListener('click', openInfoModal)
+    ctaLinkEl.addEventListener('click', () => analytics.track('cta_clicked', currentLegendId))
+    prevBtn.addEventListener('click', () => stepLegend(-1))
+    nextBtn.addEventListener('click', () => stepLegend(1))
+
+    langBtn.addEventListener('click', () => {
+      const order: Locale[] = ['pt', 'en', 'es']
+      locale = order[(order.indexOf(locale) + 1) % order.length]
+      saveLocale(locale)
+      analytics.track('language_changed', currentLegendId, locale)
+      if (voice.isPlaying()) stopVoiceUi()
+      updateTopChrome()
+      renderSwitcher()
+      const legend = getLegend(currentLegendId)
+      if (legend) {
+        renderCardContent(legend)
+        if (isPlaced) applyTotemToEntity(legend)
+      }
+      if (activeModal === 'passport') openPassportModal()
+      if (activeModal === 'info') openInfoModal()
+    })
+
+    // Drag-to-orbit interaction for Desktop / 3D preview mode
+    const onPointerDown = (e: PointerEvent) => {
+      if (anchorMode !== 'preview-3d') return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('#sporting-plaque-ui')) return
+      previewDragActive = true
+      previewAutoSpin = false
+      previewDragLastX = e.clientX
+    }
+    const onPointerMove = (e: PointerEvent) => {
+      if (!previewDragActive || anchorMode !== 'preview-3d') return
+      const dx = e.clientX - previewDragLastX
+      previewDragLastX = e.clientX
+      previewYawRad += dx * 0.0085
+      applyRootRotation(previewYawRad)
+    }
+    const onPointerUp = () => {
+      previewDragActive = false
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
+
+    const onVisibilityChange = () => {
+      if (document.hidden) analytics.flushDwell()
+    }
+    const onBeforeUnload = () => analytics.flushDwell()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('beforeunload', onBeforeUnload)
+
+    // Detect live XR8 camera readiness
+    const onRealityReady = () => {
+      if (forcedPreview) return
+      isArCameraActive = true
+      if (anchorMode === 'preview-3d') {
+        document.body.classList.remove('sp-preview-mode')
+        dragHintEl.classList.add('hidden')
+      }
+    }
+    world.events.addListener(world.events.globalId, 'realityready', onRealityReady)
+
+    // Image Target + SLAM hybrid bridge
+    const imageTargetBridge = initImageTargetBridge(world, (legendId, pose) => {
+      if (isDisposed) return
+      analytics.track('target_found', legendId, pose.name)
+      const switchedLegend = legendId !== currentLegendId
+      if (anchorMode !== 'image-target-slam' || switchedLegend) {
+        placeLegend('image-target-slam', pose)
+        openLegend(legendId)
+      }
+    })
+    imageTargetBridge.ready.then((count) => {
+      imageTargetCount = count
+      if (!isDisposed) updateTopChrome()
+    })
+
+    // Boot catalog & initial experience
+    loadLegendsCatalog().then(({ catalog: loaded, source }) => {
+      if (isDisposed) return
+      catalog = loaded
+      catalogSource = source
+      const requestedId = params.get('legend')
+      const matched = loaded.legends.find(l => l.id === requestedId)
+      currentLegendId = matched ? matched.id : loaded.defaultLegendId
+
+      analytics.track('session_start', currentLegendId, source)
+      renderSwitcher()
+      updateTopChrome()
+
+      // Desktop / forced preview shows the monument immediately in an interactive 3D studio
+      if (forcedPreview || (isLikelyDesktop() && !fieldMode)) {
+        window.setTimeout(() => {
+          if (isDisposed || isArCameraActive) return
+          placeLegend('preview-3d')
+          openLegend(currentLegendId, true)
+          dismissSplash()
+        }, 280)
+      } else {
+        // Mobile AR: preload first legend texture in background and reveal scanner reticle immediately
+        const firstLegend = getLegend(currentLegendId)
+        if (firstLegend) applyTotemToEntity(firstLegend)
+        window.setTimeout(dismissSplash, 320)
+      }
+    })
+
+    // Fallback safety so splash never stays stuck
+    window.setTimeout(dismissSplash, 2000)
+
+    const tick = (dtSec: number) => {
+      if (isDisposed || !isPlaced) return
+      elapsedSec += dtSec
+      ensurePedestalAttached()
+
+      const anim = pedestal.tick(dtSec, elapsedSec)
+
+      // Smooth gentle floating breathing on the athlete totem
+      if (photoEntity) {
+        const targetHeight = activeIsCutout ? 1.56 : 1.48
+        const baseY = activeIsCutout ? targetHeight * 0.5 + 0.02 : targetHeight * 0.5 + 0.1
+        const hover = Math.sin(elapsedSec * 1.4) * 0.022
+        ecs.Position.set(world, photoEntity, {
+          x: 0,
+          y: baseY + anim.entranceLiftY + hover,
+          z: 0,
+        })
+        const s = anim.entranceScale
+        ecs.Scale.set(world, photoEntity, {
+          x: targetHeight * activeAspect * s,
+          y: targetHeight * s,
+          z: 1,
+        })
+        if (activeMaterial) {
+          activeMaterial.opacity = anim.entranceOpacity
+        }
+      }
+
+      // Gentle auto-orbit in preview mode or smooth Y-axis billboard facing camera in AR
+      if (anchorMode === 'preview-3d') {
+        if (previewAutoSpin && !previewDragActive) {
+          previewYawRad = Math.sin(elapsedSec * 0.45) * 0.24
+          applyRootRotation(previewYawRad)
+        }
+      } else if (figureRoot) {
+        const targetYaw = computeYawToCamera(currentBasePos.x, currentBasePos.z)
+        let diff = targetYaw - lastYawRad
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        const lerp = Math.min(1, dtSec * 3.8)
+        applyRootRotation(lastYawRad + diff * lerp)
+      }
+    }
+
+    stateMap.set(component.eid, {
+      tick,
+      cleanup: () => {
+        isDisposed = true
+        analytics.flushDwell()
+        voice.stop()
+        imageTargetBridge.dispose()
+        pedestal.dispose()
+        disposeTotemTexture()
+        if (toastTimer !== null) window.clearTimeout(toastTimer)
+        if (activePhoto) {
+          URL.revokeObjectURL(activePhoto.url)
+          activePhoto = null
+        }
+        window.removeEventListener('pointerdown', onPointerDown)
+        window.removeEventListener('pointermove', onPointerMove)
+        window.removeEventListener('pointerup', onPointerUp)
+        window.removeEventListener('pointercancel', onPointerUp)
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+        window.removeEventListener('beforeunload', onBeforeUnload)
+        world.events.removeListener(world.events.globalId, 'realityready', onRealityReady)
+        document.body.classList.remove('sp-preview-mode')
+        styleEl.remove()
+        uiRoot.remove()
+      },
+    })
+  },
+  tick: (world, component) => {
+    const dtMs = world.time?.delta || 16.67
+    const dtSec = Math.min(0.08, Math.max(0.001, dtMs / 1000))
+    stateMap.get(component.eid)?.tick(dtSec)
+  },
+  remove: (_world, component) => {
+    stateMap.get(component.eid)?.cleanup()
+    stateMap.delete(component.eid)
+  },
+})

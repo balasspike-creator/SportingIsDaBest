@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Museu Sporting AR · Lendas de Alvalade</title>
+  <meta name="description" content="Experiência interativa em WebAR que transforma as placas do Estádio José Alvalade e do Pavilhão João Rocha numa extensão ao ar livre do Museu Sporting." />
+  <meta name="theme-color" content="#052116" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sporting AR" />
+  <meta property="og:title" content="Museu Sporting AR · Lendas de Alvalade" />
+  <meta property="og:description" content="Aponta a câmara para as placas junto ao Estádio José Alvalade e Pavilhão João Rocha e revive a história das lendas em Realidade Aumentada." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 3L8 12v18c0 17 10.2 26.6 24 31 13.8-4.4 24-14 24-31V12L32 3z' fill='%23008057' stroke='%23E6C25A' stroke-width='3'/%3E%3Crect x='14' y='21' width='36' height='5' fill='%23FFFFFF' opacity='.92'/%3E%3Crect x='14' y='31' width='36' height='5' fill='%23FFFFFF' opacity='.92'/%3E%3Crect x='16' y='41' width='32' height='4' fill='%23E6C25A' opacity='.9'/%3E%3C/svg%3E" />
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #0a3c27 0%, #051c12 58%, #020c08 100%);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f4f7f5;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    #sp-boot-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: radial-gradient(circle at 50% 28%, #0d4b31 0%, #051d13 55%, #020c08 100%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #sp-boot-splash.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #sp-boot-splash .sp-crest-ring {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      display: grid;
+      place-items: center;
+    }
+
+    #sp-boot-splash .sp-crest-ring::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 2px solid rgba(230, 194, 90, 0.25);
+      border-top-color: #4ade80;
+      animation: sp-boot-spin 1.15s linear infinite;
+    }
+
+    #sp-boot-splash .sp-boot-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    #sp-boot-splash .sp-boot-sub {
+      font-size: 13px;
+      color: #a7f3d0;
+      letter-spacing: 0.03em;
+    }
+
+    @keyframes sp-boot-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+  <script crossorigin="anonymous" src="./external/runtime/runtime.js"></script>
+  <%= htmlWebpackPlugin.tags.headTags %>
+  <!-- Pré-carrega apenas o chunk SLAM (poupa ~7.3 MiB do chunk face em 4G/5G) -->
+  <script crossorigin="anonymous" src="./external/xr/xr.js" async data-preload-chunks="slam"></script>
+</head>
+
+<body>
+  <div id="sp-boot-splash" aria-live="polite">
+    <div class="sp-crest-ring">
+      <svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M32 4L10 12.5v17.2c0 16.2 9.4 25.3 22 29.8 12.6-4.5 22-13.6 22-29.8V12.5L32 4z" fill="#008057" stroke="#E6C25A" stroke-width="2.5" />
+        <rect x="16" y="21" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.92" />
+        <rect x="16" y="30" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.92" />
+        <rect x="20" y="39" width="24" height="3.5" rx="1" fill="#E6C25A" fill-opacity="0.9" />
+      </svg>
+    </div>
+    <div class="sp-boot-title">Museu Sporting AR</div>
+    <div class="sp-boot-sub">A preparar o passeio das lendas…</div>
+  </div>
+  <%= htmlWebpackPlugin.tags.bodyTags %>
+</body>
+
+</html>

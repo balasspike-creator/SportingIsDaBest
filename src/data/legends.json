@@ -1,0 +1,410 @@
+{
+  "version": "2.0.0",
+  "updatedAt": "2026-12-15",
+  "venue": {
+    "pt": "Estádio José Alvalade & Pavilhão João Rocha",
+    "en": "José Alvalade Stadium & João Rocha Arena",
+    "es": "Estadio José Alvalade y Pabellón João Rocha"
+  },
+  "defaultLegendId": "placa-peyroteo",
+  "legends": [
+    {
+      "id": "placa-peyroteo",
+      "targetName": "placa-peyroteo",
+      "shortName": "Peyroteo",
+      "name": "Fernando Peyroteo",
+      "era": "1937 – 1949",
+      "badge": {
+        "pt": "Sócio N.º 9 Perpétuo",
+        "en": "Perpetual Member #9",
+        "es": "Socio N.º 9 Perpetuo"
+      },
+      "discipline": {
+        "pt": "Futebol",
+        "en": "Football",
+        "es": "Fútbol"
+      },
+      "locationZone": {
+        "pt": "Alameda do Estádio",
+        "en": "Stadium Promenade",
+        "es": "Alameda del Estadio"
+      },
+      "yearsLabel": {
+        "pt": "1937 – 1949 · Futebol",
+        "en": "1937 – 1949 · Football",
+        "es": "1937 – 1949 · Fútbol"
+      },
+      "accentColor": "#00A859",
+      "imageUrl": "./assets/Fernando_Peyroteo_holding_the_Taa_do_Sculo.jpg",
+      "portraitMode": "auto",
+      "photoCredit": "Arquivo Histórico · Taça do Século",
+      "voiceScript": {
+        "pt": "Sou Fernando Peyroteo. Cheguei de Angola em 1937 com 19 anos e estreei-me contra o Benfica com dois golos. Em doze épocas de leão ao peito marquei 544 golos em apenas 334 jogos oficiais. Ao lado dos meus irmãos dos Cinco Violinos, ergui cinco campeonatos nacionais e deixei uma marca eterna em Alvalade.",
+        "en": "I am Fernando Peyroteo. I arrived from Angola in 1937 at just nineteen years old and scored twice on my debut against Benfica. Across twelve seasons in green and white, I scored 544 official goals in only 334 matches. Alongside the Five Violins, we lifted five national league titles and wrote an eternal chapter in Sporting history.",
+        "es": "Soy Fernando Peyroteo. Llegué de Angola en 1937 con apenas diecinueve años y debuté ante el Benfica con dos goles. En doce temporadas de verde y blanco marqué 544 goles oficiales en solo 334 partidos. Junto a los Cinco Violines levantamos cinco ligas nacionales y dejamos una huella eterna en Alvalade."
+      },
+      "quote": {
+        "text": {
+          "pt": "O maior goleador da história do Sporting CP, com uma média de 1,63 golos por jogo oficial.",
+          "en": "Sporting CP's all-time top scorer, averaging an astonishing 1.63 goals per official match.",
+          "es": "El máximo goleador de la historia del Sporting CP, con un promedio de 1,63 goles por partido oficial."
+        },
+        "context": {
+          "pt": "544 golos · 334 jogos oficiais",
+          "en": "544 goals · 334 official matches",
+          "es": "544 goles · 334 partidos oficiales"
+        }
+      },
+      "stats": [
+        {
+          "value": "544",
+          "label": { "pt": "Golos oficiais", "en": "Official goals", "es": "Goles oficiales" }
+        },
+        {
+          "value": "1,63",
+          "label": { "pt": "Golos / jogo", "en": "Goals / match", "es": "Goles / partido" }
+        },
+        {
+          "value": "6×",
+          "label": { "pt": "Bola de Prata", "en": "Golden Boot PT", "es": "Máx. Goleador" }
+        }
+      ],
+      "topics": [
+        {
+          "id": "history",
+          "title": { "pt": "História", "en": "History", "es": "Historia" },
+          "text": {
+            "pt": "Chegou de Angola em 1937 com apenas 19 anos e estreou-se frente ao Benfica com dois golos. Jogou toda a carreira profissional no Sporting CP ao longo de 12 épocas, tornando-se o grande símbolo da eficácia ofensiva leonina.",
+            "en": "Arriving from Angola in 1937 aged just 19, he scored twice on his debut against Benfica. He spent his entire professional career at Sporting CP across 12 seasons, defining the club's golden attacking identity.",
+            "es": "Llegó de Angola en 1937 con solo 19 años y debutó frente al Benfica con dos goles. Disputó toda su carrera profesional en el Sporting CP durante 12 temporadas, convirtiéndose en el gran símbolo ofensivo del club."
+          }
+        },
+        {
+          "id": "numbers",
+          "title": { "pt": "Números", "en": "Numbers", "es": "Cifras" },
+          "text": {
+            "pt": "Apontou 544 golos em 334 jogos oficiais pelo Sporting — uma das médias de golos por jogo mais altas da história do futebol mundial (1,63). Por Portugal, somou 14 golos em 20 internacionalizações.",
+            "en": "He netted 544 goals in 334 official matches for Sporting — one of the highest goals-per-game ratios in world football history (1.63). For Portugal, he scored 14 goals in 20 caps.",
+            "es": "Firmó 544 goles en 334 partidos oficiales con el Sporting, uno de los promedios goleadores más altos de la historia del fútbol mundial (1,63). Con Portugal anotó 14 goles en 20 encuentros."
+          }
+        },
+        {
+          "id": "violinos",
+          "title": { "pt": "5 Violinos", "en": "5 Violins", "es": "5 Violines" },
+          "text": {
+            "pt": "Liderou ao lado de Albano, Jesus Correia, José Travassos e Manuel Vasques a lendária linha avançada que encantou Portugal e a Europa no final dos anos 40, conquistando três campeonatos consecutivos.",
+            "en": "Alongside Albano, Jesus Correia, José Travassos, and Manuel Vasques, he spearheaded the iconic Five Violins attack that captivated Portugal in the late 1940s, winning three consecutive league titles.",
+            "es": "Lideró junto a Albano, Jesus Correia, José Travassos y Manuel Vasques la mítica delantera de los Cinco Violines que dominó Portugal a finales de los años 40, logrando tres ligas consecutivas."
+          }
+        },
+        {
+          "id": "legacy",
+          "title": { "pt": "Títulos & Legado", "en": "Trophies & Legacy", "es": "Títulos y Legado" },
+          "text": {
+            "pt": "Venceu 5 Campeonatos Nacionais, 4 Taças de Portugal, 7 Campeonatos de Lisboa e 6 Bolas de Prata. Em 2018 foi eternizado pelo clube como sócio número 9 a título perpétuo.",
+            "en": "He lifted 5 National Championships, 4 Portuguese Cups, 7 Lisbon Championships, and 6 league top-scorer awards. In 2018, the club honored him permanently as Member #9.",
+            "es": "Conquistó 5 Ligas, 4 Copas de Portugal, 7 Campeonatos de Lisboa y 6 trofeos de máximo goleador. En 2018 el club lo inmortalizó como socio número 9 a título perpetuo."
+          }
+        }
+      ],
+      "quiz": {
+        "question": {
+          "pt": "Quantos golos oficiais marcou Fernando Peyroteo pelo Sporting CP?",
+          "en": "How many official goals did Fernando Peyroteo score for Sporting CP?",
+          "es": "¿Cuántos goles oficiales marcó Fernando Peyroteo con el Sporting CP?"
+        },
+        "options": {
+          "pt": ["286 golos", "412 golos", "544 golos", "601 golos"],
+          "en": ["286 goals", "412 goals", "544 goals", "601 goals"],
+          "es": ["286 goles", "412 goles", "544 goles", "601 goles"]
+        },
+        "correctIndex": 2,
+        "explanation": {
+          "pt": "Correto! Foram cerca de 544 golos em 334 jogos oficiais — uma média lendária de 1,63 golos por jogo.",
+          "en": "Correct! He scored approximately 544 goals in 334 official matches — a legendary 1.63 goals per game.",
+          "es": "¡Correcto! Fueron unos 544 goles en 334 partidos oficiales: una media legendaria de 1,63 por encuentro."
+        }
+      },
+      "cta": {
+        "label": {
+          "pt": "Visitar o Museu Sporting",
+          "en": "Visit the Sporting Museum",
+          "es": "Visitar el Museo Sporting"
+        },
+        "sublabel": {
+          "pt": "Descobre troféus e relíquias dos Cinco Violinos",
+          "en": "See trophies and memorabilia from the Five Violins",
+          "es": "Descubre trofeos y reliquias de los Cinco Violines"
+        },
+        "url": "https://www.sporting.pt/pt/estadio-jose-alvalade/museu-sporting",
+        "kind": "museum"
+      }
+    },
+    {
+      "id": "placa-stromp",
+      "targetName": "placa-stromp",
+      "shortName": "Stromp",
+      "name": "Francisco Stromp",
+      "era": "1906 – 1924",
+      "badge": {
+        "pt": "Fundador & Capitão",
+        "en": "Founder & Captain",
+        "es": "Fundador y Capitán"
+      },
+      "discipline": {
+        "pt": "Fundação & Futebol",
+        "en": "Founder & Football",
+        "es": "Fundación y Fútbol"
+      },
+      "locationZone": {
+        "pt": "Hall & Entrada do Estádio",
+        "en": "Stadium Entrance",
+        "es": "Entrada del Estadio"
+      },
+      "yearsLabel": {
+        "pt": "1906 – 1924 · Fundador e Capitão",
+        "en": "1906 – 1924 · Founder & Captain",
+        "es": "1906 – 1924 · Fundador y Capitán"
+      },
+      "accentColor": "#E6C25A",
+      "imageUrl": "./assets/Francisco_Stromp.jpg",
+      "portraitMode": "auto",
+      "photoCredit": "Arquivo Histórico · Domínio Público (Wikimedia Commons)",
+      "photoLicenseUrl": "https://commons.wikimedia.org/wiki/File:Francisco_Stromp.jpg",
+      "voiceScript": {
+        "pt": "Sou Francisco Stromp. Em 1906, ajudámos a fundar um clube destinado a ser tão grande como os maiores da Europa. Vesti a camisola bipartida verde e branca como jogador, capitão e treinador. Em 1923 erguemos o primeiro título nacional da nossa história. Hoje, o meu nome continua vivo em cada camisola Stromp e em cada prémio anual do clube.",
+        "en": "I am Francisco Stromp. In 1906, we helped found a club destined to stand among the greatest in Europe. I wore the halved green-and-white shirt as player, captain, and coach. In 1923, we lifted Sporting's very first national trophy. Today, my name lives on in every Stromp jersey and in the club's oldest annual awards.",
+        "es": "Soy Francisco Stromp. En 1906 ayudamos a fundar un club destinado a ser tan grande como los mayores de Europa. Vestí la camiseta bipartida verde y blanca como jugador, capitán y entrenador. En 1923 levantamos el primer título nacional de nuestra historia. Hoy mi nombre sigue vivo en la camiseta Stromp y en los premios anuales del club."
+      },
+      "quote": {
+        "text": {
+          "pt": "Símbolo maior da mística leonina e inspiração da camisola bipartida verde e branca.",
+          "en": "The enduring symbol of Sporting's founding spirit and namesake of the halved green-and-white kit.",
+          "es": "El gran símbolo del espíritu fundador leonino y nombre de la mítica camiseta bipartida verde y blanca."
+        },
+        "context": {
+          "pt": "1.º título nacional · 1922/23",
+          "en": "1st national title · 1922/23",
+          "es": "1.er título nacional · 1922/23"
+        }
+      },
+      "stats": [
+        {
+          "value": "1906",
+          "label": { "pt": "Ano de fundação", "en": "Club founded", "es": "Año fundación" }
+        },
+        {
+          "value": "1923",
+          "label": { "pt": "1.º título nacional", "en": "1st national title", "es": "1.er título nac." }
+        },
+        {
+          "value": "4×",
+          "label": { "pt": "Camp. Lisboa", "en": "Lisbon titles", "es": "Camp. Lisboa" }
+        }
+      ],
+      "topics": [
+        {
+          "id": "founding",
+          "title": { "pt": "Fundação", "en": "Founding", "es": "Fundación" },
+          "text": {
+            "pt": "Um dos jovens fundadores do Sporting CP em 1906, dedicou a vida ao clube como jogador, capitão e treinador. Também competiu noutras modalidades, como atletismo, refletindo o ADN eclético do Sporting.",
+            "en": "One of Sporting CP's young co-founders in 1906, he served the club as player, captain, and coach. He also competed in athletics, embodying Sporting's multi-sport heritage from day one.",
+            "es": "Uno de los jóvenes fundadores del Sporting CP en 1906, sirvió al club como jugador, capitán y entrenador. También compitió en atletismo, reflejando el ADN polideportivo del club."
+          }
+        },
+        {
+          "id": "trophies",
+          "title": { "pt": "Títulos", "en": "Trophies", "es": "Títulos" },
+          "text": {
+            "pt": "Em 1914/15 ajudou a conquistar o primeiro Campeonato de Lisboa do clube. Em 1922/23 liderou a equipa na vitória do Campeonato de Portugal — o primeiro troféu nacional da história leonina.",
+            "en": "In 1914/15 he helped capture Sporting's first Lisbon Championship. In 1922/23 he guided the squad to win the Campeonato de Portugal — the club's first-ever national trophy.",
+            "es": "En 1914/15 conquistó el primer Campeonato de Lisboa del club. En 1922/23 lideró al equipo en el Campeonato de Portugal, el primer gran trofeo nacional leonino."
+          }
+        },
+        {
+          "id": "shirt",
+          "title": { "pt": "A Camisola", "en": "The Kit", "es": "La Camiseta" },
+          "text": {
+            "pt": "A icónica camisola bipartida verde e branca, ainda hoje usada em jogos especiais e na Taça de Portugal, recebeu o nome «Stromp» em homenagem eterna ao fundador e primeiro grande capitão.",
+            "en": "The iconic green-and-white halved jersey, still worn today in special fixtures and the Portuguese Cup, is called the 'Stromp' kit in lasting tribute to the founder and captain.",
+            "es": "La icónica camiseta bipartida verde y blanca, todavía usada hoy en partidos especiales y la Copa de Portugal, lleva el nombre «Stromp» en su honor."
+          }
+        },
+        {
+          "id": "legacy",
+          "title": { "pt": "Legado", "en": "Legacy", "es": "Legado" },
+          "text": {
+            "pt": "O seu nome batiza o Grupo Stromp (criado em 1962) e os Prémios Stromp, entregues anualmente desde 1963 — o mais antigo galardão do clube, distinguindo atletas, treinadores e sócios.",
+            "en": "His name honors the Grupo Stromp (founded in 1962) and the annual Stromp Awards, presented since 1963 — the club's oldest prize recognizing excellence across every sport.",
+            "es": "Su nombre da vida al Grupo Stromp (creado en 1962) y a los Premios Stromp, entregados anualmente desde 1963 para distinguir a las grandes figuras del club."
+          }
+        }
+      ],
+      "quiz": {
+        "question": {
+          "pt": "Que peça icónica do Sporting CP tem o nome de Francisco Stromp?",
+          "en": "Which iconic Sporting CP symbol is named after Francisco Stromp?",
+          "es": "¿Qué símbolo icónico del Sporting CP lleva el nombre de Francisco Stromp?"
+        },
+        "options": {
+          "pt": ["O estádio principal", "A camisola bipartida verde e branca", "O hino oficial", "O pavilhão de modalidades"],
+          "en": ["The main stadium", "The halved green-and-white jersey", "The official anthem", "The indoor sports arena"],
+          "es": ["El estadio principal", "La camiseta bipartida verde y blanca", "El himno oficial", "El pabellón de modalidades"]
+        },
+        "correctIndex": 1,
+        "explanation": {
+          "pt": "Exato! A mítica camisola bipartida verde e branca — além dos Prémios Stromp — perpetua a memória do fundador.",
+          "en": "Spot on! The halved green-and-white jersey — along with the Stromp Awards — preserves his legacy.",
+          "es": "¡Exacto! La mítica camiseta bipartida verde y blanca — y los Premios Stromp — honran su legado."
+        }
+      },
+      "cta": {
+        "label": {
+          "pt": "Ver Camisola Stromp na Loja Verde",
+          "en": "See Stromp Kit at Loja Verde",
+          "es": "Ver Camiseta Stromp en Loja Verde"
+        },
+        "sublabel": {
+          "pt": "Loja oficial do Sporting CP",
+          "en": "Official Sporting CP Store",
+          "es": "Tienda oficial del Sporting CP"
+        },
+        "url": "https://lojaverde.sporting.pt",
+        "kind": "store"
+      }
+    },
+    {
+      "id": "placa-carlos-lopes",
+      "targetName": "placa-carlos-lopes",
+      "shortName": "C. Lopes",
+      "name": "Carlos Lopes",
+      "era": "1967 – 1985",
+      "badge": {
+        "pt": "1.º Ouro Olímpico de Portugal",
+        "en": "Portugal's 1st Olympic Gold",
+        "es": "1.er Oro Olímpico de Portugal"
+      },
+      "discipline": {
+        "pt": "Atletismo",
+        "en": "Athletics",
+        "es": "Atletismo"
+      },
+      "locationZone": {
+        "pt": "Pavilhão João Rocha",
+        "en": "João Rocha Arena",
+        "es": "Pabellón João Rocha"
+      },
+      "yearsLabel": {
+        "pt": "1967 – 1985 · Atletismo",
+        "en": "1967 – 1985 · Athletics",
+        "es": "1967 – 1985 · Atletismo"
+      },
+      "accentColor": "#34d399",
+      "imageUrl": "./assets/carlos-lopes.jpg",
+      "portraitMode": "auto",
+      "photoCredit": "Foto: Sjakkelien Vollebregt / Anefo · Nationaal Archief (CC BY-SA 3.0 NL)",
+      "photoLicenseUrl": "https://commons.wikimedia.org/wiki/File:Carlos_Lopes.jpg",
+      "voiceScript": {
+        "pt": "Sou Carlos Lopes. Durante quase duas décadas levei o atletismo do Sporting CP e o nome de Portugal ao topo do mundo. Em Los Angeles, 1984, aos 37 anos, cortei a meta da maratona em duas horas, nove minutos e vinte e um segundos — conquistando o primeiro ouro olímpico português. Em 1985, em Roterdão, bati o recorde do mundo com duas horas, sete minutos e doze segundos.",
+        "en": "I am Carlos Lopes. For nearly two decades, I carried Sporting CP athletics and Portugal to the summit of world sport. In Los Angeles 1984, at age 37, I crossed the marathon finish line in two hours, nine minutes, and twenty-one seconds — winning Portugal's first-ever Olympic gold medal. In Rotterdam 1985, I shattered the world record in 2:07:12.",
+        "es": "Soy Carlos Lopes. Durante casi dos décadas llevé el atletismo del Sporting CP y el nombre de Portugal a la cima del mundo. En Los Ángeles 1984, con 37 años, gané el maratón en dos horas, nueve minutos y veintiún segundos, conquistando el primer oro olímpico de Portugal. En Róterdam 1985 batí el récord mundial con 2:07:12."
+      },
+      "quote": {
+        "text": {
+          "pt": "Primeiro atleta da história a baixar das 2h08m na maratona e recordista olímpico durante 24 anos.",
+          "en": "First man in history to run a sub-2:08 marathon, holding the Olympic record for 24 years.",
+          "es": "Primer hombre en la historia en bajar de las 2h08m en maratón y récord olímpico durante 24 años."
+        },
+        "context": {
+          "pt": "Roterdão 1985 · Recorde do Mundo",
+          "en": "Rotterdam 1985 · World Record",
+          "es": "Róterdam 1985 · Récord Mundial"
+        }
+      },
+      "stats": [
+        {
+          "value": "2:07:12",
+          "label": { "pt": "Recorde Mundial", "en": "World Record", "es": "Récord Mundial" }
+        },
+        {
+          "value": "LA '84",
+          "label": { "pt": "Ouro Olímpico", "en": "Olympic Gold", "es": "Oro Olímpico" }
+        },
+        {
+          "value": "3×",
+          "label": { "pt": "Mundial C. Mato", "en": "World XC Titles", "es": "Mundial Cross" }
+        }
+      ],
+      "topics": [
+        {
+          "id": "journey",
+          "title": { "pt": "Percurso", "en": "Journey", "es": "Trayectoria" },
+          "text": {
+            "pt": "Representou o Sporting CP de 1967 a 1985, elevando o atletismo português ao mais alto nível internacional. É uma das maiores referências do ecletismo leonino e das modalidades do Pavilhão João Rocha.",
+            "en": "He represented Sporting CP from 1967 to 1985, lifting Portuguese athletics onto the global stage. He remains one of the greatest icons of Sporting's multi-sport legacy.",
+            "es": "Representó al Sporting CP de 1967 a 1985, elevando el atletismo portugués a la élite mundial y convirtiéndose en un icono del espíritu polideportivo del club."
+          }
+        },
+        {
+          "id": "gold",
+          "title": { "pt": "Ouro Olímpico", "en": "Olympic Gold", "es": "Oro Olímpico" },
+          "text": {
+            "pt": "Nos Jogos Olímpicos de Los Angeles 1984, aos 37 anos, venceu a maratona em 2h09m21s — recorde olímpico que durou 24 anos — dando a Portugal a sua primeira medalha de ouro olímpica.",
+            "en": "At the 1984 Los Angeles Olympics, aged 37, he won the marathon in 2:09:21 — an Olympic record that stood for 24 years — claiming Portugal's very first Olympic gold medal.",
+            "es": "En los Juegos de Los Ángeles 1984, con 37 años, venció en el maratón en 2:09:21 (récord olímpico durante 24 años), logrando el primer oro olímpico de Portugal."
+          }
+        },
+        {
+          "id": "honours",
+          "title": { "pt": "Palmarés", "en": "Honours", "es": "Palmarés" },
+          "text": {
+            "pt": "Conquistou também a prata olímpica nos 10 000 metros em Montreal 1976, três títulos de Campeão do Mundo de Corta-Mato (1976, 1984 e 1985) e várias Taças dos Campeões Europeus pelo Sporting.",
+            "en": "His trophy cabinet also holds Olympic 10,000m silver from Montreal 1976, three World Cross Country crowns (1976, 1984, 1985), and multiple European Champions Club Cups with Sporting.",
+            "es": "Sumó la plata olímpica en 10.000 m en Montreal 1976, tres títulos mundiales de campo a través (1976, 1984 y 1985) y varias Copas de Europa de clubes con el Sporting."
+          }
+        },
+        {
+          "id": "record",
+          "title": { "pt": "Recorde", "en": "World Record", "es": "Récord" },
+          "text": {
+            "pt": "A 20 de abril de 1985, em Roterdão (data desta fotografia histórica), bateu o recorde do mundo da maratona com 2h07m12s, tornando-se o primeiro ser humano a correr abaixo das 2h08m.",
+            "en": "On April 20, 1985 in Rotterdam (captured in this archival photo), he shattered the marathon world record in 2:07:12 — the first runner in history to break the 2:08 barrier.",
+            "es": "El 20 de abril de 1985 en Róterdam (momento de esta foto histórica), batió el récord mundial de maratón en 2:07:12, primer atleta en bajar de las 2h08m."
+          }
+        }
+      ],
+      "quiz": {
+        "question": {
+          "pt": "Que barreira histórica quebrou Carlos Lopes em Roterdão, em 1985?",
+          "en": "Which historic barrier did Carlos Lopes break in Rotterdam in 1985?",
+          "es": "¿Qué barrera histórica rompió Carlos Lopes en Róterdam en 1985?"
+        },
+        "options": {
+          "pt": ["10 000 m abaixo de 27 min", "Maratona abaixo de 2h08m", "Meia-maratona abaixo de 59 min", "Maratona abaixo de 2h05m"],
+          "en": ["10,000m under 27 minutes", "Marathon under 2:08:00", "Half-marathon under 59 minutes", "Marathon under 2:05:00"],
+          "es": ["10.000 m bajo 27 minutos", "Maratón bajo 2:08:00", "Medio maratón bajo 59 minutos", "Maratón bajo 2:05:00"]
+        },
+        "correctIndex": 1,
+        "explanation": {
+          "pt": "Brilhante! Com 2h07m12s, Carlos Lopes foi o primeiro atleta da história a correr a maratona abaixo das 2h08m.",
+          "en": "Brilliant! Running 2:07:12, Carlos Lopes became the first athlete ever to break 2 hours 8 minutes in the marathon.",
+          "es": "¡Brillante! Con 2:07:12, Carlos Lopes fue el primer atleta de la historia en bajar de las 2h08m en maratón."
+        }
+      },
+      "cta": {
+        "label": {
+          "pt": "Descobrir o Museu Sporting",
+          "en": "Explore the Sporting Museum",
+          "es": "Descubrir el Museo Sporting"
+        },
+        "sublabel": {
+          "pt": "Revê as conquistas olímpicas das modalidades",
+          "en": "Relive Sporting's Olympic and athletics glories",
+          "es": "Revive las gestas olímpicas de las modalidades"
+        },
+        "url": "https://www.sporting.pt/pt/estadio-jose-alvalade/museu-sporting",
+        "kind": "museum"
+      }
+    }
+  ]
+}
