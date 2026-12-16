@@ -1,5 +1,6 @@
 import type { LegendCoords, LegendData, Locale, PassportState, ZoneKey } from '../types'
 import { pickText, UI_COPY } from '../core/i18n'
+import { JUNIOR_LEGENDS } from '../data/junior'
 import { distanceMeters } from '../ar/plaque-matcher'
 
 // Campus bounding box encompassing Estádio José Alvalade, Rotunda Visconde,
@@ -41,6 +42,7 @@ export interface RouteMapOptions {
   locale: Locale
   userCoords: LegendCoords | null
   gpsActive: boolean
+  juniorMode?: boolean
   onToggleGps: () => void
   onOpenLegend: (legendId: string) => void
   onRequestScan: (hintLegend?: LegendData) => void
@@ -119,13 +121,16 @@ export function renderRouteMapModal(opts: RouteMapOptions): void {
       const dist = userCoords ? Math.round(distanceMeters(userCoords, selected.coords)) : null
       const distBadge = dist !== null ? `<span class="sp-map-dist">${dist < 1000 ? `${dist} m` : `${(dist / 1000).toFixed(1)} km`} ${escapeHtml(t.mapDistanceAway)}</span>` : ''
 
+      const clueText = opts.juniorMode && JUNIOR_LEGENDS[selected.id]
+        ? pickText(JUNIOR_LEGENDS[selected.id].clue, locale)
+        : pickText(selected.clue, locale)
       detailHtml = `
         <div class="sp-map-detail">
           <div class="sp-map-detail-head">
             <div>
-              <span class="sp-map-zone">${escapeHtml(pickText(selected.locationZone, locale))}</span>
+              <span class="sp-map-zone">${opts.juniorMode ? '🦁 ' : ''}${escapeHtml(pickText(selected.locationZone, locale))}</span>
               <strong>${discovered ? escapeHtml(selected.name) : `? ${escapeHtml(t.passportMysteryName)}`}</strong>
-              <span class="sp-map-sub">${discovered ? `${escapeHtml(selected.era)} · ${escapeHtml(pickText(selected.discipline, locale))}` : `${escapeHtml(t.mapHintLabel)}: ${escapeHtml(pickText(selected.clue, locale))}`}</span>
+              <span class="sp-map-sub">${discovered ? `${escapeHtml(selected.era)} · ${escapeHtml(pickText(selected.discipline, locale))}` : `${escapeHtml(t.mapHintLabel)}: ${escapeHtml(clueText)}`}</span>
             </div>
             ${distBadge || (solved ? '<span class="sp-stamp-badge is-ok">★ Quiz ✓</span>' : '')}
           </div>

@@ -8,15 +8,34 @@ import { renderLegendTotem } from './ar/totem-renderer'
 import { createPedestalController } from './ar/pedestal'
 import { initImageTargetBridge } from './ar/image-targets'
 import { matchLegendsByText, scanFrameWithOcr } from './ar/plaque-matcher'
-import { createScaleTapeController } from './ar/scale-tape'
+import { createScaleTapeController, type ScaleTapeDirection } from './ar/scale-tape'
 import { createOrchestraController } from './ar/orchestra'
-import { FIVE_VIOLINS_IDS, PHYSICAL_COMPARISONS } from './data/trivia'
+import { ERA_COMPARISONS, FIVE_VIOLINS_IDS, PHYSICAL_COMPARISONS, shouldShowDailyFactToday } from './data/trivia'
+import { JUNIOR_LEGENDS, loadJuniorMode, saveJuniorMode } from './data/junior'
+import { isSoundMuted, playDiscoveryChime, playQuizSuccess, playQuizWrong, playTap, playViolinChord, toggleSoundMuted } from './core/sound'
 import { captureCommemorativePhoto, type CapturedPhoto } from './ui/photo-capture'
 import { renderRouteMapModal } from './ui/route-map'
 import { getMomentButtonLabel, hasAnimatedMoment, openAnimatedMomentModal } from './ui/moments'
 import { openDailyFactModal, openExtrasHubModal, openMemoriesModal } from './ui/features'
 import { UI_STYLES } from './ui/styles'
 import type { AnchorMode, LegendCoords, LegendData, LegendsCatalog, Locale, XRImageTargetPose } from './types'
+
+function computeBearingRad(from: LegendCoords, to: LegendCoords): number {
+  const lat1 = (from.lat * Math.PI) / 180
+  const lat2 = (to.lat * Math.PI) / 180
+  const dLng = ((to.lng - from.lng) * Math.PI) / 180
+  const y = Math.sin(dLng) * Math.cos(lat2)
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng)
+  return Math.atan2(y, x)
+}
+
+function lerpHexColor(a: [number, number, number], b: [number, number, number], t: number): string {
+  const clamp = Math.max(0, Math.min(1, t))
+  const r = Math.round(a[0] + (b[0] - a[0]) * clamp)
+  const g = Math.round(a[1] + (b[1] - a[1]) * clamp)
+  const bl = Math.round(a[2] + (b[2] - a[2]) * clamp)
+  return `#${[r, g, bl].map(v => v.toString(16).padStart(2, '0')).join('')}`
+}
 
 const CREST_IMG = `<span class="sp-crest-badge"><img src="./assets/sporting-crest.svg" alt="Sporting CP" /></span>`
 
@@ -84,7 +103,9 @@ ecs.registerComponent({
     let activeModal: 'none' | 'quiz' | 'passport' | 'map' | 'scan' | 'photo' | 'info' | 'fact' | 'extras' | 'moment' | 'memories' = 'none'
     let userCoords: LegendCoords | null = null
     let gpsWatchId: number | null = null
-    let juniorMode = false
+    let juniorMode = loadJuniorMode()
+    let violinsLockOpen = false
+    let tapeDirection: ScaleTapeDirection = 'side'
     let eraBlend = 0
     let eraTimer: number | null = null
     let momentCleanup: (() => void) | null = null
@@ -130,6 +151,7 @@ ecs.registerComponent({
         </div>
         <div class="sp-top-actions">
           <button type="button" class="sp-icon-pill is-gold" id="sp-extras-btn" aria-label="Extras">✦</button>
+          <button type="button" class="sp-icon-pill" id="sp-mute-btn" aria-label="Som">🔊</button>
           <button type="button" class="sp-icon-pill is-gold" id="sp-map-top-btn" aria-label="Mapa">
             <span>⌖</span><span id="sp-map-top-label">Mapa</span>
           </button>
@@ -218,11 +240,17 @@ ecs.registerComponent({
         </div>
         <div class="sp-card-body">
           <div class="sp-stats-row" id="sp-stats-row"></div>
-          <div class="sp-violins-bar hidden" id="sp-violins-bar"></div>
-          <div class="sp-tunnel-row hidden" id="sp-tunnel-row">
-            <span id="sp-tunnel-left">Arquivo</span>
-            <input type="range" min="0" max="100" value="0" class="sp-tunnel-slider" id="sp-tunnel-slider" aria-label="Túnel do Tempo" />
-            <span id="sp-tunnel-right">Hoje</span>
+          <div class="sp-violins-wrap hidden" id="sp-violins-wrap">
+            <div class="sp-violins-bar" id="sp-violins-bar"></div>
+            <div class="sp-violins-lock-panel hidden" id="sp-violins-lock-panel"></div>
+          </div>
+          <div class="sp-tunnel-wrap hidden" id="sp-tunnel-wrap">
+            <div class="sp-tunnel-row" id="sp-tunnel-row">
+              <span id="sp-tunnel-left">Arquivo</span>
+              <input type="range" min="0" max="100" value="0" class="sp-tunnel-slider" id="sp-tunnel-slider" aria-label="Túnel do Tempo" />
+              <span id="sp-tunnel-right">Hoje</span>
+            </div>
+            <p class="sp-tunnel-caption" id="sp-tunnel-caption"></p>
           </div>
           <div class="sp-feature-pills" id="sp-feature-pills"></div>
           <div class="sp-action-row">
@@ -241,6 +269,7 @@ ecs.registerComponent({
           </div>
           <div id="sp-topics-bar" class="sp-topics-bar" role="tablist"></div>
           <p id="sp-topic-content" class="sp-topic-text" role="tabpanel"></p>
+          <div id="sp-junior-funfact" class="sp-junior-funfact hidden"></div>
           <blockquote class="sp-quote" id="sp-quote"></blockquote>
           <a class="sp-cta-link" id="sp-cta-link" target="_blank" rel="noopener noreferrer">
             <div>
@@ -268,6 +297,7 @@ ecs.registerComponent({
     const statusDotEl = $<HTMLElement>('sp-status-dot')
     const statusLabelEl = $<HTMLSpanElement>('sp-status-label')
     const extrasBtn = $<HTMLButtonElement>('sp-extras-btn')
+    const muteBtn = $<HTMLButtonElement>('sp-mute-btn')
     const mapTopBtn = $<HTMLButtonElement>('sp-map-top-btn')
     const mapTopLabelEl = $<HTMLSpanElement>('sp-map-top-label')
     const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
@@ -301,12 +331,16 @@ ecs.registerComponent({
     const athleteNameEl = $<HTMLHeadingElement>('sp-athlete-name')
     const athleteYearsEl = $<HTMLSpanElement>('sp-athlete-years')
     const statsRowEl = $<HTMLDivElement>('sp-stats-row')
+    const violinsWrapEl = $<HTMLDivElement>('sp-violins-wrap')
     const violinsBarEl = $<HTMLDivElement>('sp-violins-bar')
-    const tunnelRowEl = $<HTMLDivElement>('sp-tunnel-row')
+    const violinsLockPanelEl = $<HTMLDivElement>('sp-violins-lock-panel')
+    const tunnelWrapEl = $<HTMLDivElement>('sp-tunnel-wrap')
     const tunnelSliderEl = $<HTMLInputElement>('sp-tunnel-slider')
     const tunnelLeftEl = $<HTMLSpanElement>('sp-tunnel-left')
     const tunnelRightEl = $<HTMLSpanElement>('sp-tunnel-right')
+    const tunnelCaptionEl = $<HTMLParagraphElement>('sp-tunnel-caption')
     const featurePillsEl = $<HTMLDivElement>('sp-feature-pills')
+    const juniorFunfactEl = $<HTMLDivElement>('sp-junior-funfact')
     const voiceBtn = $<HTMLButtonElement>('sp-voice-btn')
     const voiceIconEl = $<HTMLSpanElement>('sp-voice-icon')
     const voiceLabelEl = $<HTMLSpanElement>('sp-voice-label')
@@ -387,11 +421,19 @@ ecs.registerComponent({
       langBtn.setAttribute('aria-expanded', open ? 'true' : 'false')
     }
 
+    const syncSoundButton = () => {
+      const muted = isSoundMuted()
+      muteBtn.textContent = muted ? '🔇' : '🔊'
+      muteBtn.classList.toggle('is-muted', muted)
+      muteBtn.setAttribute('aria-label', muted ? (locale === 'pt' ? 'Ativar som' : locale === 'es' ? 'Activar sonido' : 'Unmute sound') : (locale === 'pt' ? 'Silenciar som' : locale === 'es' ? 'Silenciar' : 'Mute sound'))
+    }
+
     const updateTopChrome = () => {
       const t = UI_COPY[locale]
       const passport = loadPassport()
       const total = catalog?.legends.length || 25
-      brandTagEl.textContent = t.brandTag
+      brandTagEl.textContent = juniorMode ? `🦁 ${t.brandTag}` : t.brandTag
+      syncSoundButton()
       syncLangMenu()
       mapTopLabelEl.textContent = t.mapBtn
       passportCountEl.textContent = `${passport.discovered.length}/${total}`
@@ -471,7 +513,8 @@ ecs.registerComponent({
 
     const applyTotemToEntity = async (legend: LegendData) => {
       const token = ++renderToken
-      pedestal.setAccentColor(legend.accentColor)
+      const hasRealPhoto = Boolean(legend.imageUrl && legend.portraitMode !== 'monogram')
+      pedestal.setAccentColor(hasRealPhoto ? lerpHexColor([212, 175, 55], [0, 224, 122], eraBlend) : legend.accentColor)
       const rendered = await renderLegendTotem(legend, locale, legend.imageUrl, eraBlend)
       if (isDisposed || token !== renderToken || !photoEntity) return
 
@@ -659,48 +702,110 @@ ecs.registerComponent({
         .map(s => `<div class="sp-stat-box"><strong>${escapeHtml(s.value)}</strong><span>${escapeHtml(pickText(s.label, locale))}</span></div>`)
         .join('')
 
-      // Cinco Violinos reunion tracker & 3D Orchestra celebration trigger
+      // Cinco Violinos reunion tracker, real 5/5 Orchestra lock & optional GPS compass arrow
       const isViolin = (FIVE_VIOLINS_IDS as readonly string[]).includes(legend.id)
       if (isViolin) {
-        const reunited = FIVE_VIOLINS_IDS.filter(id => passport.discovered.includes(id)).length
+        const missingIds = FIVE_VIOLINS_IDS.filter(id => !passport.discovered.includes(id))
+        const reunited = FIVE_VIOLINS_IDS.length - missingIds.length
+        const isUnlocked = reunited >= 5
         const dots = FIVE_VIOLINS_IDS.map(id => `<i class="${passport.discovered.includes(id) ? 'is-on' : ''}"></i>`).join('')
-        violinsBarEl.classList.remove('hidden')
+        violinsWrapEl.classList.remove('hidden')
         violinsBarEl.innerHTML = `
           <span>♪ Cinco Violinos: ${reunited}/5</span>
           <span class="sp-violins-dots">${dots}</span>
-          <button type="button" class="sp-feat-chip${orchestra.isActive() ? ' active' : ''}" id="sp-orchestra-btn">
-            ${orchestra.isActive() ? '■' : '♪'} ${locale === 'pt' ? 'Orquestra' : locale === 'es' ? 'Orquesta' : 'Orchestra'}
+          <button type="button" class="sp-feat-chip${orchestra.isActive() ? ' active' : ''}${!isUnlocked && !orchestra.isActive() ? ' is-locked' : ''}" id="sp-orchestra-btn">
+            ${orchestra.isActive() ? '■' : isUnlocked ? '♪' : '🔒'} ${locale === 'pt' ? 'Orquestra' : locale === 'es' ? 'Orquesta' : 'Orchestra'}
           </button>
         `
-        violinsBarEl.querySelector('#sp-orchestra-btn')?.addEventListener('click', () => {
-          if (orchestra.isActive()) {
-            orchestra.stop()
-          } else if (figureRoot && window.THREE) {
+
+        // Show 3D GPS compass arrow pointing to next undiscovered Violin when GPS is active
+        if (!isUnlocked && userCoords && figureRoot && window.THREE && catalog) {
+          const rootObj = world.three?.entityToObject?.get(figureRoot)
+          const nextViolin = catalog.legends.find(l => missingIds.includes(l.id as any))
+          if (rootObj && nextViolin) {
+            const bearing = computeBearingRad(userCoords, nextViolin.coords)
+            const nextLabel = locale === 'pt' ? `Próximo: ${pickText(nextViolin.locationZone, locale)}` : locale === 'es' ? `Siguiente: ${pickText(nextViolin.locationZone, locale)}` : `Next: ${pickText(nextViolin.locationZone, locale)}`
+            orchestra.showCompass(rootObj, window.THREE, bearing, nextLabel)
+            world.three?.notifyChanged?.(rootObj)
+          }
+        } else {
+          orchestra.hideCompass()
+        }
+
+        const startOrchestra = (isDemo = false) => {
+          if (figureRoot && window.THREE) {
             const rootObj = world.three?.entityToObject?.get(figureRoot)
             if (rootObj) {
               orchestra.start(rootObj, window.THREE)
               world.three?.notifyChanged?.(rootObj)
+              playViolinChord()
               spawnConfetti()
-              showToast('♪ Os Cinco Violinos em Orquestra!')
+              showToast(isDemo ? '♪ Demo: Cinco Violinos em Orquestra!' : '♪ Os Cinco Violinos reunidos em Orquestra!')
             }
+          }
+        }
+
+        violinsBarEl.querySelector('#sp-orchestra-btn')?.addEventListener('click', () => {
+          if (orchestra.isActive()) {
+            playTap()
+            orchestra.stop()
+          } else if (isUnlocked) {
+            violinsLockOpen = false
+            startOrchestra(false)
+          } else {
+            playTap()
+            violinsLockOpen = !violinsLockOpen
           }
           renderCardContent(legend)
         })
+
+        if (violinsLockOpen && !isUnlocked && catalog) {
+          const headMsg = locale === 'pt'
+            ? `Descobre os restantes ${missingIds.length} Violinos para libertar a Orquestra 3D!`
+            : locale === 'es'
+              ? `¡Descubre los ${missingIds.length} Violines restantes para activar la Orquesta 3D!`
+              : `Discover the remaining ${missingIds.length} Violins to unlock the 3D Orchestra!`
+          const demoBtnLbl = locale === 'pt' ? '♪ Pré-visualizar demo (protótipo)' : locale === 'es' ? '♪ Ver demo (prototipo)' : '♪ Preview demo (prototype)'
+          const itemsHtml = missingIds.map((mid) => {
+            const leg = catalog!.legends.find(l => l.id === mid)
+            if (!leg) return ''
+            const clueTxt = juniorMode && JUNIOR_LEGENDS[mid] ? pickText(JUNIOR_LEGENDS[mid].clue, locale) : pickText(leg.clue, locale)
+            return `<div class="sp-violins-missing-item"><strong>? ${escapeHtml(pickText(leg.locationZone, locale))}:</strong> ${escapeHtml(clueTxt)}</div>`
+          }).join('')
+          violinsLockPanelEl.classList.remove('hidden')
+          violinsLockPanelEl.innerHTML = `
+            <p>${escapeHtml(headMsg)}</p>
+            ${itemsHtml}
+            <button type="button" class="sp-violins-demo-link" id="sp-orchestra-demo-btn">${escapeHtml(demoBtnLbl)}</button>
+          `
+          violinsLockPanelEl.querySelector('#sp-orchestra-demo-btn')?.addEventListener('click', () => {
+            violinsLockOpen = false
+            startOrchestra(true)
+            renderCardContent(legend)
+          })
+        } else {
+          violinsLockPanelEl.classList.add('hidden')
+        }
       } else {
-        violinsBarEl.classList.add('hidden')
+        violinsWrapEl.classList.add('hidden')
+        violinsLockPanelEl.classList.add('hidden')
+        orchestra.hideCompass()
       }
 
-      // Time Tunnel slider (shown on legends with real photography)
+      // Time Tunnel slider + era comparison caption (real-photo legends)
       if (legend.imageUrl && legend.portraitMode !== 'monogram') {
-        tunnelRowEl.classList.remove('hidden')
-        tunnelLeftEl.textContent = locale === 'pt' ? 'Época' : locale === 'es' ? 'Época' : 'Archive'
+        tunnelWrapEl.classList.remove('hidden')
+        tunnelLeftEl.textContent = locale === 'pt' ? 'Arquivo' : locale === 'es' ? 'Archivo' : 'Archive'
         tunnelRightEl.textContent = locale === 'pt' ? 'Hoje' : locale === 'es' ? 'Hoy' : 'Today'
         tunnelSliderEl.value = String(Math.round(eraBlend * 100))
+        const eraNote = ERA_COMPARISONS[legend.id]
+        tunnelCaptionEl.textContent = eraNote ? pickText(eraNote, locale) : ''
+        tunnelCaptionEl.classList.toggle('hidden', !eraNote)
       } else {
-        tunnelRowEl.classList.add('hidden')
+        tunnelWrapEl.classList.add('hidden')
       }
 
-      // Contextual feature pills: Animated Replay / Real AR Scale Tape / Generations Memory Wall
+      // Contextual feature pills: Animated Replay / Orientable AR Scale Tape / Generations Memory Wall
       featurePillsEl.innerHTML = ''
       if (hasAnimatedMoment(legend.id)) {
         const b = document.createElement('button')
@@ -708,9 +813,10 @@ ecs.registerComponent({
         b.className = 'sp-feat-chip'
         b.textContent = `▶ ${getMomentButtonLabel(legend.id, locale)}`
         b.addEventListener('click', () => {
+          playTap()
           momentCleanup?.()
           activeModal = 'moment'
-          momentCleanup = openAnimatedMomentModal(modalRootEl, legend.id, legend.name, locale, closeModal)
+          momentCleanup = openAnimatedMomentModal(modalRootEl, legend.id, legend.name, locale, closeModal, syncSoundButton)
         })
         featurePillsEl.appendChild(b)
       }
@@ -723,12 +829,13 @@ ecs.registerComponent({
           ? `✕ ${physComp.meters} m`
           : `↔ ${locale === 'pt' ? 'Medir' : locale === 'es' ? 'Medir' : 'Measure'} ${physComp.meters} m`
         b.addEventListener('click', () => {
+          playTap()
           if (scaleTape.isVisible()) {
             scaleTape.hide()
           } else if (figureRoot && window.THREE) {
             const rootObj = world.three?.entityToObject?.get(figureRoot)
             if (rootObj) {
-              scaleTape.show(rootObj, window.THREE, physComp)
+              scaleTape.show(rootObj, window.THREE, physComp, locale, tapeDirection)
               world.three?.notifyChanged?.(rootObj)
               showToast(pickText(physComp.headline, locale))
             }
@@ -736,12 +843,35 @@ ecs.registerComponent({
           renderCardContent(legend)
         })
         featurePillsEl.appendChild(b)
+
+        if (scaleTape.isVisible()) {
+          const dirBtn = document.createElement('button')
+          dirBtn.type = 'button'
+          dirBtn.className = 'sp-feat-chip'
+          dirBtn.textContent = tapeDirection === 'side'
+            ? (locale === 'pt' ? '↕ Frente' : locale === 'es' ? '↕ Frente' : '↕ Forward')
+            : (locale === 'pt' ? '↔ Lado' : locale === 'es' ? '↔ Lado' : '↔ Side')
+          dirBtn.addEventListener('click', () => {
+            playTap()
+            tapeDirection = tapeDirection === 'side' ? 'forward' : 'side'
+            if (figureRoot && window.THREE) {
+              const rootObj = world.three?.entityToObject?.get(figureRoot)
+              if (rootObj) {
+                scaleTape.show(rootObj, window.THREE, physComp, locale, tapeDirection)
+                world.three?.notifyChanged?.(rootObj)
+              }
+            }
+            renderCardContent(legend)
+          })
+          featurePillsEl.appendChild(dirBtn)
+        }
       }
       const memBtn = document.createElement('button')
       memBtn.type = 'button'
       memBtn.className = 'sp-feat-chip'
       memBtn.textContent = `❝ ${locale === 'pt' ? 'Memórias' : locale === 'es' ? 'Memorias' : 'Memories'}`
       memBtn.addEventListener('click', () => {
+        playTap()
         activeModal = 'memories'
         openMemoriesModal(modalRootEl, legend, locale, closeModal)
       })
@@ -755,33 +885,45 @@ ecs.registerComponent({
       minCardBtn.setAttribute('aria-label', isMinimized ? t.expand : t.minimize)
       closeCardBtn.setAttribute('aria-label', t.close)
 
-      topicsBarEl.innerHTML = ''
-      const clampedIdx = Math.min(currentTopicIndex, Math.max(0, legend.topics.length - 1))
-      currentTopicIndex = clampedIdx
-      legend.topics.forEach((topic, idx) => {
-        const chip = document.createElement('button')
-        chip.type = 'button'
-        chip.role = 'tab'
-        chip.setAttribute('aria-selected', idx === clampedIdx ? 'true' : 'false')
-        chip.className = idx === clampedIdx ? 'sp-topic-chip active' : 'sp-topic-chip'
-        chip.textContent = pickText(topic.title, locale)
-        chip.addEventListener('click', () => {
-          currentTopicIndex = idx
-          topicsBarEl.querySelectorAll('.sp-topic-chip').forEach((el, i) => {
-            el.classList.toggle('active', i === idx)
-            el.setAttribute('aria-selected', i === idx ? 'true' : 'false')
+      const junior = juniorMode ? JUNIOR_LEGENDS[legend.id] : undefined
+      if (junior) {
+        topicsBarEl.classList.add('hidden')
+        topicContentEl.textContent = pickText(junior.shortStory, locale)
+        const knewTitle = locale === 'pt' ? '🦁 Sabias que…?' : locale === 'es' ? '🦁 ¿Sabías que…?' : '🦁 Did you know…?'
+        juniorFunfactEl.innerHTML = `<strong>${escapeHtml(knewTitle)}</strong> ${escapeHtml(pickText(junior.funFact, locale))}`
+        juniorFunfactEl.classList.remove('hidden')
+      } else {
+        topicsBarEl.classList.remove('hidden')
+        juniorFunfactEl.classList.add('hidden')
+        topicsBarEl.innerHTML = ''
+        const clampedIdx = Math.min(currentTopicIndex, Math.max(0, legend.topics.length - 1))
+        currentTopicIndex = clampedIdx
+        legend.topics.forEach((topic, idx) => {
+          const chip = document.createElement('button')
+          chip.type = 'button'
+          chip.role = 'tab'
+          chip.setAttribute('aria-selected', idx === clampedIdx ? 'true' : 'false')
+          chip.className = idx === clampedIdx ? 'sp-topic-chip active' : 'sp-topic-chip'
+          chip.textContent = pickText(topic.title, locale)
+          chip.addEventListener('click', () => {
+            playTap()
+            currentTopicIndex = idx
+            topicsBarEl.querySelectorAll('.sp-topic-chip').forEach((el, i) => {
+              el.classList.toggle('active', i === idx)
+              el.setAttribute('aria-selected', i === idx ? 'true' : 'false')
+            })
+            topicContentEl.style.opacity = '0.25'
+            window.setTimeout(() => {
+              topicContentEl.textContent = pickText(topic.text, locale)
+              topicContentEl.style.opacity = '1'
+              syncSubtitleOffset()
+            }, 90)
+            analytics.track('topic_viewed', legend.id, topic.id)
           })
-          topicContentEl.style.opacity = '0.25'
-          window.setTimeout(() => {
-            topicContentEl.textContent = pickText(topic.text, locale)
-            topicContentEl.style.opacity = '1'
-            syncSubtitleOffset()
-          }, 90)
-          analytics.track('topic_viewed', legend.id, topic.id)
+          topicsBarEl.appendChild(chip)
         })
-        topicsBarEl.appendChild(chip)
-      })
-      topicContentEl.textContent = pickText(legend.topics[clampedIdx].text, locale)
+        topicContentEl.textContent = pickText(legend.topics[clampedIdx].text, locale)
+      }
 
       quoteEl.innerHTML = `“${escapeHtml(pickText(legend.quote.text, locale))}”<small>${escapeHtml(pickText(legend.quote.context, locale))}</small>`
 
@@ -818,6 +960,9 @@ ecs.registerComponent({
       if (legend.id !== currentLegendId) {
         stopVoiceUi()
         scaleTape.hide()
+        orchestra.stop()
+        orchestra.hideCompass()
+        violinsLockOpen = false
         currentTopicIndex = 0
       }
 
@@ -827,14 +972,22 @@ ecs.registerComponent({
       renderCardContent(legend)
       renderDevSwitcher()
 
-      const { isNewDiscovery, justCompleted } = markLegendDiscovered(legend.id, catalog.legends.length)
+      const prevViolinCount = FIVE_VIOLINS_IDS.filter(id => loadPassport().discovered.includes(id)).length
+      const { isNewDiscovery, justCompleted, state: nextPassport } = markLegendDiscovered(legend.id, catalog.legends.length)
+      const nextViolinCount = FIVE_VIOLINS_IDS.filter(id => nextPassport.discovered.includes(id)).length
       updateTopChrome()
       analytics.track('plaque_opened', legend.id)
 
-      if (justCompleted) {
+      if (prevViolinCount < 5 && nextViolinCount === 5) {
+        playViolinChord()
+        spawnConfetti()
+        showToast('♪ Os Cinco Violinos reunidos! Orquestra 3D desbloqueada!')
+      } else if (justCompleted) {
+        playDiscoveryChime()
         spawnConfetti()
         showToast(UI_COPY[locale].passportRewardTitle)
       } else if (isNewDiscovery && !skipDiscoveryAnim) {
+        playDiscoveryChime()
         spawnConfetti()
         showToast(`★ ${legend.name} · ${UI_COPY[locale].passportUnlocked}!`)
       }
@@ -893,8 +1046,14 @@ ecs.registerComponent({
         juniorMode,
         onToggleJunior: () => {
           juniorMode = !juniorMode
+          saveJuniorMode(juniorMode)
+          playTap()
+          updateTopChrome()
+          const activeLegend = getLegend(currentLegendId)
+          if (activeLegend && !cardEl.classList.contains('hidden')) renderCardContent(activeLegend)
           showToast(juniorMode ? '🦁 Modo Júnior ativado!' : 'Modo Júnior desativado')
         },
+        onSoundChange: syncSoundButton,
         onOpenDailyFact: openDailyFact,
         onOpenLegend: (id) => {
           if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
@@ -920,6 +1079,12 @@ ecs.registerComponent({
         (pos) => {
           userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude }
           if (activeModal === 'map') openMapModal()
+          else if (isPlaced && !cardEl.classList.contains('hidden')) {
+            const activeLegend = getLegend(currentLegendId)
+            if (activeLegend && (FIVE_VIOLINS_IDS as readonly string[]).includes(activeLegend.id)) {
+              renderCardContent(activeLegend)
+            }
+          }
         },
         () => {
           gpsWatchId = null
@@ -940,6 +1105,7 @@ ecs.registerComponent({
         locale,
         userCoords,
         gpsActive: gpsWatchId !== null,
+        juniorMode,
         onToggleGps: toggleGps,
         onOpenLegend: (id) => {
           closeModal()
@@ -959,8 +1125,13 @@ ecs.registerComponent({
       activeModal = 'scan'
       modalRootEl.classList.remove('hidden')
 
+      const hintClue = hintLegend
+        ? juniorMode && JUNIOR_LEGENDS[hintLegend.id]
+          ? pickText(JUNIOR_LEGENDS[hintLegend.id].clue, locale)
+          : pickText(hintLegend.clue, locale)
+        : ''
       const clueBanner = hintLegend
-        ? `<div class="sp-scan-status"><strong>${escapeHtml(t.mapHintLabel)}:</strong> ${escapeHtml(pickText(hintLegend.clue, locale))}</div>`
+        ? `<div class="sp-scan-status"><strong>${juniorMode ? '🦁 ' : ''}${escapeHtml(t.mapHintLabel)}:</strong> ${escapeHtml(hintClue)}</div>`
         : ''
 
       modalRootEl.innerHTML = `
@@ -1008,10 +1179,13 @@ ecs.registerComponent({
           const btn = document.createElement('button')
           btn.type = 'button'
           btn.className = 'sp-scan-match'
+          const clueLine = juniorMode && JUNIOR_LEGENDS[legend.id]
+            ? pickText(JUNIOR_LEGENDS[legend.id].clue, locale)
+            : pickText(legend.clue, locale)
           btn.innerHTML = `
             <div>
               <strong>${escapeHtml(found ? legend.name : pickText(legend.locationZone, locale))}</strong>
-              <span>${escapeHtml(found ? `${legend.era} · ${pickText(legend.discipline, locale)}` : pickText(legend.clue, locale))}</span>
+              <span>${escapeHtml(found ? `${legend.era} · ${pickText(legend.discipline, locale)}` : clueLine)}</span>
             </div>
             <em>${escapeHtml(found ? t.mapOpenLegend : t.scanUnlockAction)} →</em>
           `
@@ -1071,7 +1245,8 @@ ecs.registerComponent({
       activeModal = 'quiz'
       modalRootEl.classList.remove('hidden')
 
-      const optionsHtml = legend.quiz.options[locale]
+      const activeQuiz = juniorMode && JUNIOR_LEGENDS[legend.id] ? JUNIOR_LEGENDS[legend.id].quiz : legend.quiz
+      const optionsHtml = activeQuiz.options[locale]
         .map((opt, idx) => `<button type="button" class="sp-quiz-opt" data-idx="${idx}">${escapeHtml(opt)}</button>`)
         .join('')
 
@@ -1080,12 +1255,12 @@ ecs.registerComponent({
           <div class="sp-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.quizTitle)}">
             <div class="sp-modal-head">
               <div>
-                <h3>${escapeHtml(t.quizTitle)}</h3>
+                <h3>${juniorMode ? '🦁 ' : ''}${escapeHtml(t.quizTitle)}</h3>
                 <p>${escapeHtml(legend.name)}</p>
               </div>
               <button type="button" class="sp-round-btn" id="sp-modal-close" aria-label="${escapeHtml(t.close)}">✕</button>
             </div>
-            <p class="sp-quiz-q">${escapeHtml(pickText(legend.quiz.question, locale))}</p>
+            <p class="sp-quiz-q">${escapeHtml(pickText(activeQuiz.question, locale))}</p>
             <div class="sp-quiz-options">${optionsHtml}</div>
             <div class="sp-quiz-feedback hidden" id="sp-quiz-fb"></div>
           </div>
@@ -1101,7 +1276,7 @@ ecs.registerComponent({
       modalRootEl.querySelectorAll<HTMLButtonElement>('.sp-quiz-opt').forEach((btn) => {
         btn.addEventListener('click', () => {
           const chosen = Number(btn.dataset.idx)
-          const correct = chosen === legend.quiz.correctIndex
+          const correct = chosen === activeQuiz.correctIndex
           btn.classList.toggle('is-correct', correct)
           btn.classList.toggle('is-wrong', !correct)
           fb.classList.remove('hidden')
@@ -1109,7 +1284,8 @@ ecs.registerComponent({
 
           if (correct) {
             const { newlySolved, allSolved } = recordQuizResult(legend.id, true, catalog!.legends.length)
-            fb.textContent = `${t.quizCorrectBadge} ${pickText(legend.quiz.explanation, locale)}`
+            fb.textContent = `${juniorMode ? '⭐ ' : ''}${t.quizCorrectBadge} ${pickText(activeQuiz.explanation, locale)}`
+            playQuizSuccess()
             analytics.track('quiz_answered', legend.id, 'correct')
             if (newlySolved || allSolved) spawnConfetti()
             updateTopChrome()
@@ -1119,6 +1295,7 @@ ecs.registerComponent({
           } else {
             recordQuizResult(legend.id, false, catalog!.legends.length)
             fb.textContent = t.quizWrongTry
+            playQuizWrong()
             analytics.track('quiz_answered', legend.id, 'wrong')
           }
         })
@@ -1142,11 +1319,14 @@ ecs.registerComponent({
           const found = passport.discovered.includes(legend.id)
           const solved = passport.quizzesSolved.includes(legend.id)
           const badge = solved ? '★ Quiz ✓' : found ? t.passportUnlocked : t.passportLocked
+          const clueLine = juniorMode && JUNIOR_LEGENDS[legend.id]
+            ? pickText(JUNIOR_LEGENDS[legend.id].clue, locale)
+            : pickText(legend.clue, locale)
           return `
             <div class="sp-stamp-row${found ? ' is-discovered' : ''}" data-legend="${escapeHtml(legend.id)}" data-found="${found ? '1' : '0'}">
               <div>
-                <strong>${found ? escapeHtml(legend.name) : `? ${escapeHtml(t.passportMysteryName)}`}</strong>
-                <span>${escapeHtml(found ? `${pickText(legend.locationZone, locale)} · ${legend.era}` : pickText(legend.clue, locale))}</span>
+                <strong>${found ? escapeHtml(legend.name) : `${juniorMode ? '🦁 ' : '? '}${escapeHtml(t.passportMysteryName)}`}</strong>
+                <span>${escapeHtml(found ? `${pickText(legend.locationZone, locale)} · ${legend.era}` : clueLine)}</span>
               </div>
               <span class="sp-stamp-badge${found ? ' is-ok' : ''}">${escapeHtml(badge)}</span>
             </div>
@@ -1296,7 +1476,7 @@ ecs.registerComponent({
         .slice(0, 18)
         .map((l) => {
           const link = l.photoLicenseUrl
-            ? ` (<a href="${escapeHtml(l.photoLicenseUrl)}" target="_blank" rel="noopener noreferrer">fonte</a>)`
+            ? ` (<a href="${escapeHtml(l.photoLicenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.sourceWord)}</a>)`
             : ''
           const nameLabel = passport.discovered.includes(l.id) ? l.shortName : 'Arquivo'
           return `<div class="sp-credit-line"><strong>${escapeHtml(nameLabel)}:</strong> ${escapeHtml(l.photoCredit)}${link}</div>`
@@ -1365,6 +1545,9 @@ ecs.registerComponent({
       modalRootEl.querySelector('#sp-reset-all')?.addEventListener('click', () => {
         resetPassport()
         analytics.reset()
+        orchestra.stop()
+        orchestra.hideCompass()
+        violinsLockOpen = false
         updateTopChrome()
         renderDevSwitcher()
         showToast(t.infoResetDone)
@@ -1373,14 +1556,20 @@ ecs.registerComponent({
     }
 
     // Wire events
-    extrasBtn.addEventListener('click', openExtrasModal)
+    extrasBtn.addEventListener('click', () => { playTap(); openExtrasModal() })
+    muteBtn.addEventListener('click', () => {
+      const muted = toggleSoundMuted()
+      syncSoundButton()
+      showToast(muted ? (locale === 'pt' ? '🔇 Som silenciado' : locale === 'es' ? '🔇 Sonido silenciado' : '🔇 Sound muted') : (locale === 'pt' ? '🔊 Som ativado' : locale === 'es' ? '🔊 Sonido activado' : '🔊 Sound on'))
+    })
     tunnelSliderEl.addEventListener('input', () => {
       eraBlend = Number(tunnelSliderEl.value) / 100
+      pedestal.setAccentColor(lerpHexColor([212, 175, 55], [0, 224, 122], eraBlend))
       if (eraTimer !== null) window.clearTimeout(eraTimer)
       eraTimer = window.setTimeout(() => {
         const legend = getLegend(currentLegendId)
         if (legend && isPlaced) applyTotemToEntity(legend)
-      }, 40)
+      }, 45)
     })
     mapTopBtn.addEventListener('click', openMapModal)
     mapDockBtn.addEventListener('click', openMapModal)
@@ -1461,6 +1650,7 @@ ecs.registerComponent({
       if (nextLocale === locale) return
       locale = nextLocale
       saveLocale(locale)
+      playTap()
       analytics.track('language_changed', currentLegendId, locale)
       if (voice.isPlaying()) stopVoiceUi()
       updateTopChrome()
@@ -1473,6 +1663,8 @@ ecs.registerComponent({
       if (activeModal === 'passport') openPassportModal()
       if (activeModal === 'map') openMapModal()
       if (activeModal === 'info') openInfoModal()
+      if (activeModal === 'fact') openDailyFact()
+      if (activeModal === 'extras') openExtrasModal()
     }
 
     langBtn.addEventListener('click', (e) => {
@@ -1614,7 +1806,7 @@ ecs.registerComponent({
           placeLegend('preview-3d')
           openLegend(currentLegendId, true)
           dismissSplash()
-          if (params.get('no-fact') !== '1') {
+          if (params.get('no-fact') !== '1' && shouldShowDailyFactToday()) {
             window.setTimeout(() => {
               if (!isDisposed && activeModal === 'none') openDailyFact()
             }, 420)
@@ -1624,7 +1816,7 @@ ecs.registerComponent({
         // Mobile AR: stay in dynamic discovery/scanner mode + show Daily Curiosity card once
         window.setTimeout(() => {
           dismissSplash()
-          if (!isDisposed && params.get('no-fact') !== '1' && activeModal === 'none') {
+          if (!isDisposed && params.get('no-fact') !== '1' && shouldShowDailyFactToday() && activeModal === 'none') {
             openDailyFact()
           }
         }, 320)

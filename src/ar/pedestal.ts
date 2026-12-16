@@ -170,13 +170,17 @@ export function createPedestalController(): PedestalController {
   let parentObj: any = null
   let threeRef: any = null
   let accentHex = '#00A859'
+  let targetColor: any = null
+  let currentColor: any = null
 
-  const applyColor = () => {
-    if (!threeRef) return
-    const color = new threeRef.Color(accentHex)
-    if (pulseRingMesh?.material) pulseRingMesh.material.color.copy(color)
-    if (haloDiscMesh?.material) haloDiscMesh.material.color.copy(color)
-    if (beamMesh?.material) beamMesh.material.color.copy(color)
+  const applyColorNow = () => {
+    if (!threeRef || !currentColor) return
+    if (pulseRingMesh?.material) pulseRingMesh.material.color.copy(currentColor)
+    if (haloDiscMesh?.material) haloDiscMesh.material.color.copy(currentColor)
+    if (beamMesh?.material) beamMesh.material.color.copy(currentColor)
+    if (particlePoints?.material) {
+      particlePoints.material.color.copy(currentColor).lerp(new threeRef.Color('#ffffff'), 0.35)
+    }
   }
 
   const dispose = () => {
@@ -326,7 +330,9 @@ export function createPedestalController(): PedestalController {
     group.add(particlePoints)
     disposables.push(pGeo, pMat)
 
-    applyColor()
+    targetColor = new three.Color(accentHex)
+    currentColor = new three.Color(accentHex)
+    applyColorNow()
     rootObj.add(group)
   }
 
@@ -340,13 +346,21 @@ export function createPedestalController(): PedestalController {
 
   const setAccentColor = (hex: string) => {
     accentHex = hex || '#00A859'
-    applyColor()
+    if (threeRef) {
+      targetColor = new threeRef.Color(accentHex)
+      if (!currentColor) currentColor = new threeRef.Color(accentHex)
+    }
   }
 
   const tick = (dtSec: number, elapsedSec: number) => {
     const dt = Math.min(0.08, Math.max(0.001, dtSec))
     if (entranceT < 1) {
       entranceT = Math.min(1, entranceT + dt / 0.85)
+    }
+    if (currentColor && targetColor) {
+      const k = Math.min(1, dt * 8.5)
+      currentColor.lerp(targetColor, k)
+      applyColorNow()
     }
 
     const eased = easeOutCubic(entranceT)

@@ -165,6 +165,33 @@ function drawCutoutStandee(
   return { canvas, aspect: W / H, isCutout: true }
 }
 
+function lerpColor(a: [number, number, number], b: [number, number, number], t: number): string {
+  const r = Math.round(a[0] + (b[0] - a[0]) * t)
+  const g = Math.round(a[1] + (b[1] - a[1]) * t)
+  const bl = Math.round(a[2] + (b[2] - a[2]) * t)
+  return `rgb(${r}, ${g}, ${bl})`
+}
+
+function drawFilmGrain(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength: number): void {
+  if (strength <= 0.02) return
+  ctx.save()
+  ctx.fillStyle = `rgba(255, 240, 200, ${(strength * 0.14).toFixed(3)})`
+  const dots = Math.round(360 * strength)
+  // Deterministic pseudo-random grain so the slider never flickers
+  let seed = 1906
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647
+    return (seed - 1) / 2147483646
+  }
+  for (let i = 0; i < dots; i += 1) {
+    const px = x + rand() * w
+    const py = y + rand() * h
+    const sz = rand() > 0.7 ? 2.5 : 1.5
+    ctx.fillRect(px, py, sz, sz)
+  }
+  ctx.restore()
+}
+
 function drawArchivalMonolith(
   img: HTMLImageElement | null,
   legend: LegendData,
@@ -178,6 +205,7 @@ function drawArchivalMonolith(
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')!
+  const t = Math.max(0, Math.min(1, eraBlend))
 
   const frameX = 36
   const frameY = 36
@@ -185,10 +213,14 @@ function drawArchivalMonolith(
   const frameH = H - 72
   const cornerR = 44
 
-  // Ambient emerald outer halo
-  const outerGlow = ctx.createRadialGradient(W / 2, H * 0.46, 120, W / 2, H * 0.46, W * 0.62)
-  outerGlow.addColorStop(0, `${legend.accentColor}40`)
-  outerGlow.addColorStop(0.65, `${legend.accentColor}16`)
+  // Blended heritage gold (#D4AF37) <-> electric emerald (#00E07A)
+  const primaryHexColor = lerpColor([212, 175, 55], [0, 224, 122], t)
+  const secondaryColor = lerpColor([148, 114, 42], [74, 222, 128], t)
+
+  // Ambient outer halo shifts smoothly from warm archive gold to crisp emerald
+  const outerGlow = ctx.createRadialGradient(W / 2, H * 0.46, 120, W / 2, H * 0.46, W * 0.64)
+  outerGlow.addColorStop(0, t < 0.5 ? 'rgba(212, 175, 55, 0.28)' : 'rgba(0, 224, 122, 0.30)')
+  outerGlow.addColorStop(0.65, t < 0.5 ? 'rgba(212, 175, 55, 0.10)' : 'rgba(0, 168, 89, 0.12)')
   outerGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
   ctx.fillStyle = outerGlow
   ctx.fillRect(0, 0, W, H)
@@ -198,44 +230,48 @@ function drawArchivalMonolith(
   drawRoundedRect(ctx, frameX, frameY, frameW, frameH, cornerR)
   ctx.clip()
 
-  // Deep Sporting glass background
+  // Background shifts subtly from warm museum charcoal-sepia to crisp Sporting emerald
   const bg = ctx.createLinearGradient(0, frameY, 0, frameY + frameH)
-  bg.addColorStop(0, '#092e1f')
-  bg.addColorStop(0.6, '#051a11')
+  bg.addColorStop(0, lerpColor([38, 30, 18], [8, 52, 34], t))
+  bg.addColorStop(0.6, lerpColor([20, 17, 12], [5, 28, 18], t))
   bg.addColorStop(1, '#020c08')
   ctx.fillStyle = bg
   ctx.fillRect(frameX, frameY, frameW, frameH)
 
   if (img) {
-    // Photo area fills top ~82% cleanly; Time Tunnel slider morphs archival sepia <-> modern vibrant!
+    // Photo area fills top ~84%; Time Tunnel slider morphs archival sepia+grain <-> vibrant modern!
     const photoH = Math.round(frameH * 0.84)
-    const sat = (0.28 + eraBlend * 0.92).toFixed(2)
-    const sepia = ((1 - eraBlend) * 0.34).toFixed(2)
-    const contrast = (1.14 - eraBlend * 0.04).toFixed(2)
+    const sat = (0.18 + t * 1.12).toFixed(2)
+    const sepia = ((1 - t) * 0.58).toFixed(2)
+    const contrast = (1.18 - t * 0.08).toFixed(2)
+    const bright = (0.97 + t * 0.10).toFixed(2)
     ctx.save()
-    ctx.filter = `contrast(${contrast}) brightness(1.03) saturate(${sat}) sepia(${sepia})`
+    ctx.filter = `contrast(${contrast}) brightness(${bright}) saturate(${sat}) sepia(${sepia})`
     drawCoverImage(ctx, img, frameX, frameY, frameW, photoH, 0.16)
     ctx.restore()
 
-    // Subtle Sporting emerald shadow tint for cohesive museum tone
+    // Vintage sepia film grain fades out cleanly into modern clarity
+    drawFilmGrain(ctx, frameX, frameY, frameW, photoH, 1 - t)
+
+    // Subtle color wash tint
     const tint = ctx.createLinearGradient(0, frameY, 0, frameY + photoH)
-    tint.addColorStop(0, eraBlend > 0.5 ? 'rgba(0, 168, 89, 0.10)' : 'rgba(6, 46, 29, 0.24)')
-    tint.addColorStop(0.55, 'rgba(0, 168, 89, 0.05)')
-    tint.addColorStop(1, 'rgba(3, 18, 12, 0.96)')
+    tint.addColorStop(0, `rgba(${Math.round(70 - t * 64)}, ${Math.round(48 + t * 120)}, ${Math.round(18 + t * 71)}, ${(0.24 - t * 0.12).toFixed(2)})`)
+    tint.addColorStop(0.55, 'rgba(0, 168, 89, 0.04)')
+    tint.addColorStop(1, lerpColor([18, 14, 9], [3, 18, 12], t))
     ctx.fillStyle = tint
     ctx.fillRect(frameX, frameY, frameW, photoH)
 
-    // Vignette around portrait edges
+    // Archival vignette weakens in modern mode
     const vig = ctx.createRadialGradient(
       W / 2,
       frameY + photoH * 0.44,
-      frameW * 0.22,
+      frameW * (0.18 + t * 0.12),
       W / 2,
       frameY + photoH * 0.48,
       frameW * 0.72
     )
     vig.addColorStop(0, 'rgba(0,0,0,0)')
-    vig.addColorStop(1, 'rgba(2, 12, 8, 0.56)')
+    vig.addColorStop(1, `rgba(2, 10, 6, ${(0.72 - t * 0.34).toFixed(2)})`)
     ctx.fillStyle = vig
     ctx.fillRect(frameX, frameY, frameW, photoH)
   } else {
@@ -302,26 +338,33 @@ function drawArchivalMonolith(
     ctx.fillText(pickText(legend.discipline, locale).toUpperCase(), cx, cy + 266, frameW - 90)
   }
 
-  // Subtle holographic scanlines
-  ctx.fillStyle = 'rgba(74, 222, 128, 0.028)'
+  // Holographic scanlines grow cleaner/sharper in modern mode
+  ctx.fillStyle = `rgba(74, 222, 128, ${(0.012 + t * 0.036).toFixed(3)})`
   for (let y = frameY; y < frameY + frameH; y += 6) {
     ctx.fillRect(frameX, y, frameW, 2)
   }
 
-  // Top badge plate
+  // Top badge plate reflects Time Tunnel era dynamically!
   const pillY = frameY + 30
-  const badgeText = `SCP · ${legend.era}`
-  ctx.font = '700 24px system-ui, -apple-system, sans-serif'
+  const archiveLabel = locale === 'pt' ? 'ARQUIVO' : locale === 'es' ? 'ARCHIVO' : 'ARCHIVE'
+  const todayLabel = locale === 'pt' ? 'HOJE' : locale === 'es' ? 'HOY' : 'TODAY'
+  const yearNow = new Date().getFullYear()
+  const badgeText = img
+    ? t >= 0.6
+      ? `${todayLabel} · ${yearNow}`
+      : `${archiveLabel} · ${legend.era}`
+    : `SCP · ${legend.era}`
+  ctx.font = '800 22px system-ui, -apple-system, sans-serif'
   const textW = ctx.measureText(badgeText).width
-  const pillW = textW + 48
+  const pillW = textW + 54
   const pillX = (W - pillW) / 2
-  ctx.fillStyle = 'rgba(4, 20, 13, 0.78)'
+  ctx.fillStyle = t >= 0.6 ? 'rgba(0, 42, 26, 0.88)' : 'rgba(26, 18, 9, 0.84)'
   drawRoundedRect(ctx, pillX, pillY, pillW, 48, 24)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(230, 194, 90, 0.65)'
-  ctx.lineWidth = 2
+  ctx.strokeStyle = img ? primaryHexColor : 'rgba(230, 194, 90, 0.65)'
+  ctx.lineWidth = 2.4
   ctx.stroke()
-  ctx.fillStyle = '#f5e19a'
+  ctx.fillStyle = img ? (t >= 0.6 ? '#bbf7d0' : '#f5e19a') : '#f5e19a'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(badgeText, W / 2, pillY + 25)
@@ -335,9 +378,9 @@ function drawArchivalMonolith(
   ctx.fillStyle = plateGrad
   ctx.fillRect(frameX, plateTop - 90, frameW, 310)
 
-  // Gold divider hairline
-  ctx.strokeStyle = 'rgba(230, 194, 90, 0.7)'
-  ctx.lineWidth = 2
+  // Divider hairline shifts between archive brass gold and modern emerald
+  ctx.strokeStyle = img ? primaryHexColor : 'rgba(230, 194, 90, 0.7)'
+  ctx.lineWidth = 2.5
   ctx.beginPath()
   ctx.moveTo(W / 2 - 110, plateTop + 34)
   ctx.lineTo(W / 2 + 110, plateTop + 34)
@@ -351,41 +394,51 @@ function drawArchivalMonolith(
   ctx.fillText(legend.name, W / 2, plateTop + 104, frameW - 64)
 
   // Discipline subtitle
-  ctx.fillStyle = '#4ade80'
+  ctx.fillStyle = img ? secondaryColor : '#4ade80'
   ctx.font = '700 26px system-ui, -apple-system, sans-serif'
   ctx.fillText(pickText(legend.badge, locale).toUpperCase(), W / 2, plateTop + 148, frameW - 80)
 
-  // Thin emerald bottom grounding bar
+  // Bottom grounding bar
   const barGrad = ctx.createLinearGradient(frameX, 0, frameX + frameW, 0)
   barGrad.addColorStop(0, 'rgba(0, 168, 89, 0)')
-  barGrad.addColorStop(0.5, legend.accentColor)
+  barGrad.addColorStop(0.5, img ? primaryHexColor : legend.accentColor)
   barGrad.addColorStop(1, 'rgba(0, 168, 89, 0)')
   ctx.fillStyle = barGrad
   ctx.fillRect(frameX, frameY + frameH - 12, frameW, 12)
 
   ctx.restore()
 
-  // Outer crisp metallic-emerald frame border
+  // Outer metallic frame border morphs heritage gold <-> neon emerald
   drawRoundedRect(ctx, frameX, frameY, frameW, frameH, cornerR)
   const borderGrad = ctx.createLinearGradient(frameX, frameY, frameX + frameW, frameY + frameH)
-  borderGrad.addColorStop(0, '#4ade80')
-  borderGrad.addColorStop(0.35, 'rgba(230, 194, 90, 0.85)')
-  borderGrad.addColorStop(0.7, 'rgba(0, 168, 89, 0.65)')
-  borderGrad.addColorStop(1, '#4ade80')
+  if (img) {
+    borderGrad.addColorStop(0, primaryHexColor)
+    borderGrad.addColorStop(0.5, secondaryColor)
+    borderGrad.addColorStop(1, primaryHexColor)
+  } else {
+    borderGrad.addColorStop(0, '#4ade80')
+    borderGrad.addColorStop(0.35, 'rgba(230, 194, 90, 0.85)')
+    borderGrad.addColorStop(0.7, 'rgba(0, 168, 89, 0.65)')
+    borderGrad.addColorStop(1, '#4ade80')
+  }
   ctx.strokeStyle = borderGrad
-  ctx.lineWidth = 5
+  ctx.lineWidth = img ? 5 + (1 - t) * 2.5 : 5
   ctx.stroke()
 
-  // Inner subtle hairline
-  drawRoundedRect(ctx, frameX + 10, frameY + 10, frameW - 20, frameH - 20, cornerR - 8)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'
-  ctx.lineWidth = 1.5
+  // Inner archival double hairline (stronger in heritage archive mode)
+  drawRoundedRect(ctx, frameX + 12, frameY + 12, frameW - 24, frameH - 24, cornerR - 10)
+  ctx.strokeStyle = img
+    ? t < 0.5
+      ? `rgba(230, 194, 90, ${(0.55 - t * 0.4).toFixed(2)})`
+      : 'rgba(74, 222, 128, 0.28)'
+    : 'rgba(255, 255, 255, 0.16)'
+  ctx.lineWidth = img && t < 0.5 ? 2.5 : 1.5
   ctx.stroke()
 
   // Corner museum bracket accents
-  ctx.strokeStyle = '#E6C25A'
+  ctx.strokeStyle = img ? primaryHexColor : '#E6C25A'
   ctx.lineWidth = 5
-  const bLen = 42
+  const bLen = img ? 50 - t * 18 : 42
   const inset = 22
   const corners = [
     [frameX + inset, frameY + inset, 1, 1],

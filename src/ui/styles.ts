@@ -1779,4 +1779,215 @@ body.sp-preview-mode {
   color: var(--sp-gold);
   white-space: nowrap;
 }
+
+/* Deep-craft enhancements: Sound mute, Junior Mode, Violin Lock, Time Tunnel, Replays, Posters */
+#sporting-plaque-ui .sp-icon-pill.is-muted {
+  opacity: 0.68;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+#sporting-plaque-ui .sp-fact-modal.is-exact-day {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68), 0 0 34px rgba(230, 194, 90, 0.28);
+}
+
+#sporting-plaque-ui .sp-fact-dismiss-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--sp-muted);
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-fact-dismiss-row input {
+  accent-color: var(--sp-gold);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-extras-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#sporting-plaque-ui .sp-theme-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0 8px;
+}
+
+#sporting-plaque-ui .sp-roles-grid {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+#sporting-plaque-ui .sp-role-row {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-role-select {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: rgba(4, 20, 13, 0.9);
+  color: #ffffff;
+  font-size: 12px;
+  outline: none;
+}
+
+#sporting-plaque-ui .sp-role-select:focus {
+  border-color: var(--sp-gold);
+}
+
+#sporting-plaque-ui .sp-junior-rank-line {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #f9e8a2;
+  text-align: center;
+}
+
+#sporting-plaque-ui .sp-junior-funfact {
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(230, 194, 90, 0.18), rgba(0, 168, 89, 0.16));
+  border: 1px solid var(--sp-border-gold);
+  font-size: 12px;
+  line-height: 1.42;
+  color: #fef9e7;
+}
+
+#sporting-plaque-ui .sp-junior-funfact strong {
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-moment-modal {
+  width: min(100%, 500px);
+}
+
+#sporting-plaque-ui .sp-moment-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(74, 222, 128, 0.36);
+  background: #03130c;
+  display: block;
+}
+
+#sporting-plaque-ui .sp-moment-scrub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#sporting-plaque-ui .sp-tunnel-wrap {
+  margin-bottom: 9px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+#sporting-plaque-ui .sp-tunnel-wrap .sp-tunnel-row {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+#sporting-plaque-ui .sp-tunnel-caption {
+  margin: 5px 0 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #f3e8c0;
+  text-align: center;
+}
+
+#sporting-plaque-ui .sp-violins-wrap {
+  margin-bottom: 9px;
+}
+
+#sporting-plaque-ui .sp-violins-wrap .sp-violins-bar {
+  margin-bottom: 0;
+}
+
+#sporting-plaque-ui .sp-feat-chip.is-locked {
+  opacity: 0.85;
+  border-style: dashed;
+}
+
+#sporting-plaque-ui .sp-violins-lock-panel {
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(16, 12, 6, 0.72);
+  border: 1px solid rgba(230, 194, 90, 0.35);
+  font-size: 11px;
+  line-height: 1.4;
+  color: #e6f4ec;
+}
+
+#sporting-plaque-ui .sp-violins-lock-panel p {
+  margin: 0 0 6px;
+  color: #f9e8a2;
+  font-weight: 700;
+}
+
+#sporting-plaque-ui .sp-violins-missing-item {
+  padding: 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cfe4d9;
+}
+
+#sporting-plaque-ui .sp-violins-demo-link {
+  margin-top: 7px;
+  border: 1px dashed rgba(230, 194, 90, 0.55);
+  background: rgba(230, 194, 90, 0.1);
+  color: #f9e8a2;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 460px) {
+  #sporting-plaque-ui .sp-icon-pill {
+    height: 32px;
+    min-width: 32px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #sporting-plaque-ui #sp-map-top-label {
+    display: none;
+  }
+  #sporting-plaque-ui .sp-top-actions {
+    gap: 4px;
+  }
+}
 `
