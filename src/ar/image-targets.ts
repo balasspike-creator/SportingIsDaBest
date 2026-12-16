@@ -62,7 +62,7 @@ export function initImageTargetBridge(
 
   const ready = (async (): Promise<number> => {
     try {
-      const res = await fetch('./image-targets/manifest.json', { cache: 'no-store' })
+      const res = await fetch('./data/image-targets-manifest.json', { cache: 'no-store' })
       if (!res.ok) return 0
       const manifest = (await res.json()) as Partial<ImageTargetManifest>
       if (!Array.isArray(manifest.targets) || manifest.targets.length === 0) {

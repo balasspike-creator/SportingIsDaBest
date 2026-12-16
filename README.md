@@ -30,9 +30,7 @@ Experiência interativa em **WebAR** (sem instalação de aplicação) que trans
 
 ```text
 ├── config/webpack.config.js     # Build webpack com publicPath relativo + cópia de src/data/
-├── image-targets/
-│   ├── manifest.json            # Lista de targets reais 8th Wall (vazio até exportação)
-│   └── README.md                # Guia de exportação e dicas para metal ao ar livre
+├── src/data/image-targets-manifest.json  # Lista de targets reais (vazio até exportação)
 ├── src/
 │   ├── .expanse.json            # Cena 8th Wall Studio (orientações e câmara corrigidas)
 │   ├── index.html               # Shell leve com splash temático e preload apenas de SLAM
@@ -90,5 +88,5 @@ Cola o URL público HTTPS no gerador de QR Code (ou usa `?mode=field` quando os 
 ## Como adicionar novas lendas (sem programar)
 1. Coloca a foto (preferencialmente **PNG com fundo transparente**, ~700–1024 px de altura) em `src/assets/` (ou num CDN HTTPS).
 2. Adiciona uma entrada em `src/data/legends.json` (incluindo `voiceScript`, `stats`, `topics`, `quiz`, `cta` e `photoCredit`).
-3. Opcionalmente adiciona o `.json` do Image Target em `image-targets/` e regista-o em `image-targets/manifest.json`.
+3. Opcionalmente adiciona o `.json` do Image Target no separador **Targets** do 8th Wall Studio (pasta `image-targets/`) e regista-o em `src/data/image-targets-manifest.json`.
 4. Se estiveres a servir em produção, basta atualizar `dist/data/legends.json` ou apontar `?cms=<url>`.

@@ -60,6 +60,11 @@ const config = {
           to: path.join(distPath, 'data/legends.json'),
           noErrorOnMissing: true,
         },
+        {
+          from: path.join(srcPath, 'data/image-targets-manifest.json'),
+          to: path.join(distPath, 'data/image-targets-manifest.json'),
+          noErrorOnMissing: true,
+        },
       ],
     }),
     createVirtualEntryPlugin({
