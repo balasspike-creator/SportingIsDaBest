@@ -107,6 +107,10 @@ module.exports = (_, argv) => {
   if (argv.mode === 'development') {
     return {
       ...config,
+      output: {
+        ...config.output,
+        publicPath: '/',
+      },
       plugins: [
         ...config.plugins,
         createDev8Plugin({src: './external/dev8/dev8.js'}),
