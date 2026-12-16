@@ -1990,4 +1990,404 @@ body.sp-preview-mode {
     gap: 4px;
   }
 }
+
+/* ==== v4 INTUITIVE MUSEUM UX: Calm Nav, Stage Controls, Tabbed Card & Portrait Lightbox ==== */
+
+/* Clean labeled bottom navigation bar (shown when card is closed) */
+#sporting-plaque-ui .sp-bottom-nav {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 24px), 440px);
+  z-index: 25;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border-radius: 22px;
+  background: rgba(5, 24, 16, 0.92);
+  border: 1px solid rgba(74, 222, 128, 0.34);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.54);
+}
+
+#sporting-plaque-ui .sp-bnav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 15px;
+  border: none;
+  background: transparent;
+  color: #cfe8da;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+#sporting-plaque-ui .sp-bnav-btn:active {
+  transform: scale(0.95);
+}
+
+#sporting-plaque-ui .sp-bnav-btn .sp-bnav-ico {
+  font-size: 17px;
+  line-height: 1;
+}
+
+#sporting-plaque-ui .sp-bnav-btn.is-primary {
+  background: linear-gradient(135deg, #00A859 0%, #007842 100%);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(0, 168, 89, 0.42);
+}
+
+#sporting-plaque-ui .sp-bnav-badge {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(230, 194, 90, 0.24);
+  border: 1px solid rgba(230, 194, 90, 0.55);
+  color: #f9e8a2;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+/* Floating Hologram Stage Controls (Ver Foto / Centrar / Fixo ↔ AR) */
+#sporting-plaque-ui .sp-stage-controls {
+  position: fixed;
+  top: calc(58px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(4, 20, 13, 0.84);
+  border: 1px solid rgba(230, 194, 90, 0.38);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  max-width: calc(100vw - 24px);
+}
+
+#sporting-plaque-ui .sp-stage-btn {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #e6f4ec;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+#sporting-plaque-ui .sp-stage-btn.is-accent {
+  background: rgba(0, 168, 89, 0.32);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-stage-btn.is-pinned {
+  background: rgba(230, 194, 90, 0.22);
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-stage-btn:active {
+  transform: scale(0.95);
+}
+
+/* Compact default card on mobile so the FULL hologram stays visible above it! */
+#sporting-plaque-ui .sp-card {
+  max-height: 41vh;
+  padding: 9px 14px 12px;
+}
+
+#sporting-plaque-ui .sp-card.is-expanded {
+  max-height: 68vh;
+}
+
+#sporting-plaque-ui .sp-card-title {
+  font-size: 18px;
+}
+
+/* Clean 3-tab segmented control inside legend card */
+#sporting-plaque-ui .sp-card-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  margin-bottom: 10px;
+}
+
+#sporting-plaque-ui .sp-ctab {
+  border: none;
+  background: transparent;
+  color: #b7d7c7;
+  padding: 7px 6px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+#sporting-plaque-ui .sp-ctab.active {
+  background: var(--sp-green);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 168, 89, 0.36);
+}
+
+#sporting-plaque-ui .sp-ctab-pane.hidden {
+  display: none !important;
+}
+
+/* Non-blocking Daily Curiosity Banner */
+#sporting-plaque-ui .sp-fact-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(106px + env(safe-area-inset-top));
+  width: min(calc(100vw - 24px), 420px);
+  z-index: 27;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(10, 56, 36, 0.94), rgba(5, 24, 16, 0.96));
+  border: 1px solid var(--sp-gold);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: sp-fade-up 0.28s ease;
+}
+
+#sporting-plaque-ui .sp-fact-banner-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#sporting-plaque-ui .sp-fact-banner-copy span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sp-gold);
+}
+
+#sporting-plaque-ui .sp-fact-banner-copy strong {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.25;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#sporting-plaque-ui .sp-fact-banner-open {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: var(--sp-gold);
+  color: #041910;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-fact-banner-close {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+/* Razor-sharp Museum Portrait Lightbox */
+#sporting-plaque-ui .sp-portrait-backdrop {
+  background: rgba(2, 10, 7, 0.94);
+  padding: 14px;
+}
+
+#sporting-plaque-ui .sp-portrait-dialog {
+  width: min(100%, 560px);
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 22px;
+  background: #041a11;
+  border: 1px solid var(--sp-border-gold);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+}
+
+#sporting-plaque-ui .sp-portrait-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#sporting-plaque-ui .sp-portrait-head h3 {
+  margin: 2px 0 0;
+  font-size: 19px;
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-portrait-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 260px;
+  max-height: 58vh;
+  border-radius: 16px;
+  overflow: auto;
+  background: radial-gradient(circle at 50% 40%, #0d452c 0%, #020c08 82%);
+  border: 1px solid rgba(74, 222, 128, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#sporting-plaque-ui .sp-portrait-stage img {
+  max-width: 100%;
+  max-height: 58vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: transform 0.22s ease, filter 0.14s linear;
+  display: block;
+}
+
+#sporting-plaque-ui .sp-portrait-stage.is-zoomed {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+#sporting-plaque-ui .sp-portrait-stage.is-zoomed img {
+  max-width: none;
+  max-height: none;
+  width: 170%;
+  cursor: zoom-out;
+}
+
+#sporting-plaque-ui .sp-portrait-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(4, 20, 13, 0.84);
+  border: 1px solid var(--sp-border-gold);
+  color: #f9e8a2;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+
+#sporting-plaque-ui .sp-portrait-monogram {
+  padding: 28px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+#sporting-plaque-ui .sp-crest-badge.is-xl {
+  width: 96px;
+  height: 96px;
+}
+
+#sporting-plaque-ui .sp-crest-badge.is-xl img {
+  width: 72px;
+  height: 72px;
+}
+
+#sporting-plaque-ui .sp-portrait-monogram strong {
+  font-size: 20px;
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-portrait-monogram span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sp-green-glow);
+}
+
+#sporting-plaque-ui .sp-portrait-monogram small {
+  font-size: 11px;
+  color: var(--sp-muted);
+  max-width: 280px;
+}
+
+#sporting-plaque-ui .sp-portrait-controls {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#sporting-plaque-ui .sp-portrait-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (min-width: 960px) {
+  #sporting-plaque-ui .sp-card {
+    max-height: calc(100vh - 96px);
+    padding: 12px 15px 14px;
+  }
+
+  #sporting-plaque-ui .sp-stage-controls {
+    top: auto;
+    bottom: 24px;
+    left: calc((100vw - 412px) / 2);
+  }
+
+  #sporting-plaque-ui .sp-fact-banner {
+    top: auto;
+    bottom: 80px;
+    left: 24px;
+    transform: none;
+    width: min(390px, calc(100vw - 460px));
+  }
+
+  #sporting-plaque-ui .sp-drag-hint {
+    top: auto;
+    bottom: 72px;
+    left: calc((100vw - 412px) / 2);
+  }
+}
 `

@@ -10,10 +10,11 @@ import { initImageTargetBridge } from './ar/image-targets'
 import { matchLegendsByText, scanFrameWithOcr } from './ar/plaque-matcher'
 import { createScaleTapeController, type ScaleTapeDirection } from './ar/scale-tape'
 import { createOrchestraController } from './ar/orchestra'
-import { ERA_COMPARISONS, FIVE_VIOLINS_IDS, PHYSICAL_COMPARISONS, shouldShowDailyFactToday } from './data/trivia'
+import { ERA_COMPARISONS, FIVE_VIOLINS_IDS, formatYearsAgoLine, PHYSICAL_COMPARISONS, pickDailyFact, shouldShowDailyFactToday } from './data/trivia'
 import { JUNIOR_LEGENDS, loadJuniorMode, saveJuniorMode } from './data/junior'
 import { isSoundMuted, playDiscoveryChime, playQuizSuccess, playQuizWrong, playTap, playViolinChord, toggleSoundMuted } from './core/sound'
 import { captureCommemorativePhoto, type CapturedPhoto } from './ui/photo-capture'
+import { openPortraitViewerModal } from './ui/portrait-viewer'
 import { renderRouteMapModal } from './ui/route-map'
 import { getMomentButtonLabel, hasAnimatedMoment, openAnimatedMomentModal } from './ui/moments'
 import { openDailyFactModal, openExtrasHubModal, openMemoriesModal } from './ui/features'
@@ -100,7 +101,10 @@ ecs.registerComponent({
     let renderToken = 0
     let toastTimer: number | null = null
     let activePhoto: CapturedPhoto | null = null
-    let activeModal: 'none' | 'quiz' | 'passport' | 'map' | 'scan' | 'photo' | 'info' | 'fact' | 'extras' | 'moment' | 'memories' = 'none'
+    let activeModal: 'none' | 'quiz' | 'passport' | 'map' | 'scan' | 'photo' | 'info' | 'fact' | 'extras' | 'moment' | 'memories' | 'portrait' = 'none'
+    let cardTab: 'story' | 'stats' | 'extras' = 'story'
+    let isCardExpanded = false
+    let viewLocked = true
     let userCoords: LegendCoords | null = null
     let gpsWatchId: number | null = null
     let juniorMode = loadJuniorMode()
@@ -114,7 +118,6 @@ ecs.registerComponent({
     let previewYawRad = 0
     let previewDragActive = false
     let previewDragLastX = 0
-    let previewAutoSpin = true
     let hasHiddenLegacyBase = false
     let hasAttachedPedestal = false
     let currentBasePos = { x: 0, y: 0, z: 0 }
@@ -150,14 +153,7 @@ ecs.registerComponent({
           </div>
         </div>
         <div class="sp-top-actions">
-          <button type="button" class="sp-icon-pill is-gold" id="sp-extras-btn" aria-label="Extras">✦</button>
           <button type="button" class="sp-icon-pill" id="sp-mute-btn" aria-label="Som">🔊</button>
-          <button type="button" class="sp-icon-pill is-gold" id="sp-map-top-btn" aria-label="Mapa">
-            <span>⌖</span><span id="sp-map-top-label">Mapa</span>
-          </button>
-          <button type="button" class="sp-icon-pill" id="sp-passport-btn" aria-label="Passaporte">
-            <span>★</span><span id="sp-passport-count">0/25</span>
-          </button>
           <div class="sp-lang-wrap" id="sp-lang-wrap">
             <button type="button" class="sp-icon-pill" id="sp-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma">
               <span id="sp-lang-label">PT</span>
@@ -178,18 +174,30 @@ ecs.registerComponent({
               </button>
             </div>
           </div>
-          <button type="button" class="sp-icon-pill" id="sp-photo-top-btn" aria-label="Foto">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-          </button>
           <button type="button" class="sp-icon-pill" id="sp-info-btn" aria-label="Info">i</button>
         </div>
       </header>
 
       <!-- Hidden by default so player names stay secret until scanned; add ?dev=1 to show -->
       <nav class="sp-switcher${devMode ? '' : ' hidden'}" id="sp-switcher" aria-label="Lendas"></nav>
+
+      <!-- Clear floating controls over the hologram stage (Ver Foto / Centrar / Fixo ↔ AR) -->
+      <div class="sp-stage-controls hidden" id="sp-stage-controls">
+        <button type="button" class="sp-stage-btn is-accent" id="sp-stage-photo">🔍 <span id="sp-stage-photo-lbl">Ver Foto</span></button>
+        <button type="button" class="sp-stage-btn" id="sp-stage-center">◎ <span id="sp-stage-center-lbl">Centrar</span></button>
+        <button type="button" class="sp-stage-btn is-pinned" id="sp-stage-lock">📌 <span id="sp-stage-lock-lbl">Fixo</span></button>
+      </div>
+
+      <!-- Non-blocking Daily Curiosity Banner (lets users see the legend immediately!) -->
+      <div class="sp-fact-banner hidden" id="sp-fact-banner" role="region" aria-label="Efeméride">
+        <span class="sp-crest-badge"><img src="./assets/sporting-crest.svg" alt="Sporting CP" /></span>
+        <div class="sp-fact-banner-copy">
+          <span id="sp-fb-years"></span>
+          <strong id="sp-fb-title"></strong>
+        </div>
+        <button type="button" class="sp-fact-banner-open" id="sp-fb-open">Ver</button>
+        <button type="button" class="sp-fact-banner-close" id="sp-fb-close" aria-label="Fechar">✕</button>
+      </div>
 
       <div class="sp-drag-hint hidden" id="sp-drag-hint"></div>
 
@@ -205,16 +213,26 @@ ecs.registerComponent({
         </div>
       </div>
 
-      <div class="sp-bottom-dock" id="sp-bottom-dock">
-        <button type="button" id="sp-scan-dock-btn" class="sp-place-btn">
-          <span aria-hidden="true">⌕</span>
-          <span id="sp-scan-dock-label"></span>
+      <!-- Intuitive labeled bottom navigation bar -->
+      <nav class="sp-bottom-nav" id="sp-bottom-dock" aria-label="Navegação principal">
+        <button type="button" id="sp-map-dock-btn" class="sp-bnav-btn">
+          <span class="sp-bnav-ico" aria-hidden="true">⌖</span>
+          <span id="sp-map-dock-label">Mapa</span>
         </button>
-        <button type="button" id="sp-map-dock-btn" class="sp-dock-secondary">
-          <span aria-hidden="true">⌖</span>
-          <span id="sp-map-dock-label"></span>
+        <button type="button" id="sp-scan-dock-btn" class="sp-bnav-btn is-primary">
+          <span class="sp-bnav-ico" aria-hidden="true">⌕</span>
+          <span id="sp-scan-dock-label">Scan</span>
         </button>
-      </div>
+        <button type="button" id="sp-passport-btn" class="sp-bnav-btn">
+          <span class="sp-bnav-badge" id="sp-passport-count">0/25</span>
+          <span class="sp-bnav-ico" aria-hidden="true">★</span>
+          <span id="sp-passport-lbl">Passaporte</span>
+        </button>
+        <button type="button" id="sp-extras-btn" class="sp-bnav-btn">
+          <span class="sp-bnav-ico" aria-hidden="true">✦</span>
+          <span id="sp-extras-lbl">Extras</span>
+        </button>
+      </nav>
 
       <div id="sp-subtitle-bar" class="sp-subtitle-bar hidden" role="status" aria-live="polite">
         <div class="sp-subtitle-meta">
@@ -226,7 +244,7 @@ ecs.registerComponent({
       </div>
 
       <section id="sp-info-card" class="sp-card hidden" aria-label="Informação da Lenda">
-        <div class="sp-card-handle" id="sp-card-handle" role="button" tabindex="0" aria-label="Minimizar ou expandir"></div>
+        <div class="sp-card-handle" id="sp-card-handle" role="button" tabindex="0" aria-label="Expandir ou minimizar"></div>
         <div class="sp-card-header">
           <div class="sp-card-title-wrap">
             <span class="sp-card-eyebrow" id="sp-athlete-badge"></span>
@@ -239,20 +257,6 @@ ecs.registerComponent({
           </div>
         </div>
         <div class="sp-card-body">
-          <div class="sp-stats-row" id="sp-stats-row"></div>
-          <div class="sp-violins-wrap hidden" id="sp-violins-wrap">
-            <div class="sp-violins-bar" id="sp-violins-bar"></div>
-            <div class="sp-violins-lock-panel hidden" id="sp-violins-lock-panel"></div>
-          </div>
-          <div class="sp-tunnel-wrap hidden" id="sp-tunnel-wrap">
-            <div class="sp-tunnel-row" id="sp-tunnel-row">
-              <span id="sp-tunnel-left">Arquivo</span>
-              <input type="range" min="0" max="100" value="0" class="sp-tunnel-slider" id="sp-tunnel-slider" aria-label="Túnel do Tempo" />
-              <span id="sp-tunnel-right">Hoje</span>
-            </div>
-            <p class="sp-tunnel-caption" id="sp-tunnel-caption"></p>
-          </div>
-          <div class="sp-feature-pills" id="sp-feature-pills"></div>
           <div class="sp-action-row">
             <button type="button" class="sp-action-btn is-voice" id="sp-voice-btn">
               <span id="sp-voice-icon">▶</span>
@@ -267,17 +271,43 @@ ecs.registerComponent({
               <span id="sp-photo-label"></span>
             </button>
           </div>
-          <div id="sp-topics-bar" class="sp-topics-bar" role="tablist"></div>
-          <p id="sp-topic-content" class="sp-topic-text" role="tabpanel"></p>
-          <div id="sp-junior-funfact" class="sp-junior-funfact hidden"></div>
-          <blockquote class="sp-quote" id="sp-quote"></blockquote>
-          <a class="sp-cta-link" id="sp-cta-link" target="_blank" rel="noopener noreferrer">
-            <div>
-              <strong id="sp-cta-label"></strong>
-              <span id="sp-cta-sub"></span>
+          <div class="sp-card-tabs" role="tablist" aria-label="Secções">
+            <button type="button" class="sp-ctab active" data-ctab="story" id="sp-ctab-story">História</button>
+            <button type="button" class="sp-ctab" data-ctab="stats" id="sp-ctab-stats">Números</button>
+            <button type="button" class="sp-ctab" data-ctab="extras" id="sp-ctab-extras">Extras</button>
+          </div>
+          <div class="sp-ctab-pane" id="sp-pane-story">
+            <div id="sp-topics-bar" class="sp-topics-bar" role="tablist"></div>
+            <p id="sp-topic-content" class="sp-topic-text" role="tabpanel"></p>
+            <div id="sp-junior-funfact" class="sp-junior-funfact hidden"></div>
+            <blockquote class="sp-quote" id="sp-quote"></blockquote>
+            <a class="sp-cta-link" id="sp-cta-link" target="_blank" rel="noopener noreferrer">
+              <div>
+                <strong id="sp-cta-label"></strong>
+                <span id="sp-cta-sub"></span>
+              </div>
+              <span class="sp-cta-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+          <div class="sp-ctab-pane hidden" id="sp-pane-stats">
+            <div class="sp-stats-row" id="sp-stats-row"></div>
+            <div class="sp-feature-pills" id="sp-stats-pills"></div>
+          </div>
+          <div class="sp-ctab-pane hidden" id="sp-pane-extras">
+            <div class="sp-violins-wrap hidden" id="sp-violins-wrap">
+              <div class="sp-violins-bar" id="sp-violins-bar"></div>
+              <div class="sp-violins-lock-panel hidden" id="sp-violins-lock-panel"></div>
             </div>
-            <span class="sp-cta-arrow" aria-hidden="true">↗</span>
-          </a>
+            <div class="sp-tunnel-wrap hidden" id="sp-tunnel-wrap">
+              <div class="sp-tunnel-row" id="sp-tunnel-row">
+                <span id="sp-tunnel-left">Arquivo</span>
+                <input type="range" min="0" max="100" value="0" class="sp-tunnel-slider" id="sp-tunnel-slider" aria-label="Túnel do Tempo" />
+                <span id="sp-tunnel-right">Hoje</span>
+              </div>
+              <p class="sp-tunnel-caption" id="sp-tunnel-caption"></p>
+            </div>
+            <div class="sp-feature-pills" id="sp-feature-pills"></div>
+          </div>
           <div class="sp-card-footer">
             <button type="button" class="sp-nav-btn" id="sp-prev-btn"></button>
             <div class="sp-dots" id="sp-dots"></div>
@@ -297,24 +327,35 @@ ecs.registerComponent({
     const statusDotEl = $<HTMLElement>('sp-status-dot')
     const statusLabelEl = $<HTMLSpanElement>('sp-status-label')
     const extrasBtn = $<HTMLButtonElement>('sp-extras-btn')
+    const extrasLblEl = $<HTMLSpanElement>('sp-extras-lbl')
     const muteBtn = $<HTMLButtonElement>('sp-mute-btn')
-    const mapTopBtn = $<HTMLButtonElement>('sp-map-top-btn')
-    const mapTopLabelEl = $<HTMLSpanElement>('sp-map-top-label')
     const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
+    const passportLblEl = $<HTMLSpanElement>('sp-passport-lbl')
     const passportCountEl = $<HTMLSpanElement>('sp-passport-count')
     const langWrapEl = $<HTMLDivElement>('sp-lang-wrap')
     const langBtn = $<HTMLButtonElement>('sp-lang-btn')
     const langLabelEl = $<HTMLSpanElement>('sp-lang-label')
     const langMenuEl = $<HTMLDivElement>('sp-lang-menu')
     const langOptions = uiRoot.querySelectorAll<HTMLButtonElement>('.sp-lang-option')
-    const photoTopBtn = $<HTMLButtonElement>('sp-photo-top-btn')
     const infoBtn = $<HTMLButtonElement>('sp-info-btn')
     const switcherEl = $<HTMLElement>('sp-switcher')
+    const stageControlsEl = $<HTMLDivElement>('sp-stage-controls')
+    const stagePhotoBtn = $<HTMLButtonElement>('sp-stage-photo')
+    const stagePhotoLblEl = $<HTMLSpanElement>('sp-stage-photo-lbl')
+    const stageCenterBtn = $<HTMLButtonElement>('sp-stage-center')
+    const stageCenterLblEl = $<HTMLSpanElement>('sp-stage-center-lbl')
+    const stageLockBtn = $<HTMLButtonElement>('sp-stage-lock')
+    const stageLockLblEl = $<HTMLSpanElement>('sp-stage-lock-lbl')
+    const factBannerEl = $<HTMLDivElement>('sp-fact-banner')
+    const fbYearsEl = $<HTMLSpanElement>('sp-fb-years')
+    const fbTitleEl = $<HTMLElement>('sp-fb-title')
+    const fbOpenBtn = $<HTMLButtonElement>('sp-fb-open')
+    const fbCloseBtn = $<HTMLButtonElement>('sp-fb-close')
     const dragHintEl = $<HTMLDivElement>('sp-drag-hint')
     const reticleEl = $<HTMLDivElement>('sp-reticle')
     const scanTitleEl = $<HTMLElement>('sp-scan-title')
     const scanSubEl = $<HTMLElement>('sp-scan-sub')
-    const bottomDockEl = $<HTMLDivElement>('sp-bottom-dock')
+    const bottomDockEl = $<HTMLElement>('sp-bottom-dock')
     const scanDockBtn = $<HTMLButtonElement>('sp-scan-dock-btn')
     const scanDockLabelEl = $<HTMLSpanElement>('sp-scan-dock-label')
     const mapDockBtn = $<HTMLButtonElement>('sp-map-dock-btn')
@@ -330,6 +371,13 @@ ecs.registerComponent({
     const athleteBadgeEl = $<HTMLSpanElement>('sp-athlete-badge')
     const athleteNameEl = $<HTMLHeadingElement>('sp-athlete-name')
     const athleteYearsEl = $<HTMLSpanElement>('sp-athlete-years')
+    const ctabStoryBtn = $<HTMLButtonElement>('sp-ctab-story')
+    const ctabStatsBtn = $<HTMLButtonElement>('sp-ctab-stats')
+    const ctabExtrasBtn = $<HTMLButtonElement>('sp-ctab-extras')
+    const paneStoryEl = $<HTMLDivElement>('sp-pane-story')
+    const paneStatsEl = $<HTMLDivElement>('sp-pane-stats')
+    const paneExtrasEl = $<HTMLDivElement>('sp-pane-extras')
+    const statsPillsEl = $<HTMLDivElement>('sp-stats-pills')
     const statsRowEl = $<HTMLDivElement>('sp-stats-row')
     const violinsWrapEl = $<HTMLDivElement>('sp-violins-wrap')
     const violinsBarEl = $<HTMLDivElement>('sp-violins-bar')
@@ -428,6 +476,36 @@ ecs.registerComponent({
       muteBtn.setAttribute('aria-label', muted ? (locale === 'pt' ? 'Ativar som' : locale === 'es' ? 'Activar sonido' : 'Unmute sound') : (locale === 'pt' ? 'Silenciar som' : locale === 'es' ? 'Silenciar' : 'Mute sound'))
     }
 
+    const applyCardTab = () => {
+      ctabStoryBtn.classList.toggle('active', cardTab === 'story')
+      ctabStatsBtn.classList.toggle('active', cardTab === 'stats')
+      ctabExtrasBtn.classList.toggle('active', cardTab === 'extras')
+      paneStoryEl.classList.toggle('hidden', cardTab !== 'story')
+      paneStatsEl.classList.toggle('hidden', cardTab !== 'stats')
+      paneExtrasEl.classList.toggle('hidden', cardTab !== 'extras')
+      window.requestAnimationFrame(syncSubtitleOffset)
+    }
+
+    const syncStageControls = () => {
+      const hasLegendOpen = isPlaced && !cardEl.classList.contains('hidden')
+      stageControlsEl.classList.toggle('hidden', !hasLegendOpen)
+      stagePhotoLblEl.textContent = locale === 'pt' ? 'Ver Foto' : locale === 'es' ? 'Ver Foto' : 'Photo'
+      stageCenterLblEl.textContent = locale === 'pt' ? 'Centrar' : locale === 'es' ? 'Centrar' : 'Center'
+      stageLockLblEl.textContent = viewLocked
+        ? (locale === 'pt' ? 'Fixo' : locale === 'es' ? 'Fijo' : 'Steady')
+        : (locale === 'pt' ? 'AR Livre' : locale === 'es' ? 'AR Libre' : 'Free AR')
+      stageLockBtn.classList.toggle('is-pinned', viewLocked)
+      stageLockBtn.firstChild && (stageLockBtn.firstChild.textContent = viewLocked ? '📌 ' : '🌍 ')
+    }
+
+    const showDailyFactBanner = () => {
+      const fact = pickDailyFact()
+      fbYearsEl.textContent = `★ ${formatYearsAgoLine(fact, locale)}`
+      fbTitleEl.textContent = pickText(fact.title, locale)
+      fbOpenBtn.textContent = locale === 'pt' ? 'Ler' : locale === 'es' ? 'Leer' : 'Read'
+      factBannerEl.classList.remove('hidden')
+    }
+
     const updateTopChrome = () => {
       const t = UI_COPY[locale]
       const passport = loadPassport()
@@ -435,26 +513,31 @@ ecs.registerComponent({
       brandTagEl.textContent = juniorMode ? `🦁 ${t.brandTag}` : t.brandTag
       syncSoundButton()
       syncLangMenu()
-      mapTopLabelEl.textContent = t.mapBtn
       passportCountEl.textContent = `${passport.discovered.length}/${total}`
+      passportLblEl.textContent = locale === 'pt' ? 'Passaporte' : locale === 'es' ? 'Pasaporte' : 'Passport'
+      extrasLblEl.textContent = 'Extras'
+      ctabStoryBtn.textContent = locale === 'pt' ? 'História' : locale === 'es' ? 'Historia' : 'Story'
+      ctabStatsBtn.textContent = locale === 'pt' ? 'Números' : locale === 'es' ? 'Cifras' : 'Stats'
+      ctabExtrasBtn.textContent = 'Extras'
       scanTitleEl.textContent = t.scanHintTitle
       scanSubEl.textContent = t.scanHintSub
       dragHintEl.textContent = t.previewDragHint
       scanDockLabelEl.textContent = t.scanBtn
-      mapDockLabelEl.textContent = `${t.mapBtn} (${passport.discovered.length}/${total})`
+      mapDockLabelEl.textContent = t.mapBtn
+      syncStageControls()
 
-      if (anchorMode === 'image-target-slam') {
+      if (anchorMode === 'image-target-slam' && !viewLocked) {
         statusDotEl.classList.remove('is-idle')
-        statusLabelEl.textContent = t.badgeImageTarget
+        statusLabelEl.textContent = locale === 'pt' ? 'AR na placa' : locale === 'es' ? 'AR en placa' : 'Plaque AR'
+      } else if (isPlaced && viewLocked) {
+        statusDotEl.classList.remove('is-idle')
+        statusLabelEl.textContent = locale === 'pt' ? 'Estável' : locale === 'es' ? 'Estable' : 'Steady'
       } else if (anchorMode === 'manual-slam') {
         statusDotEl.classList.remove('is-idle')
-        statusLabelEl.textContent = t.badgeManualSlam
-      } else if (anchorMode === 'preview-3d') {
-        statusDotEl.classList.remove('is-idle')
-        statusLabelEl.textContent = t.badgePreview3d
+        statusLabelEl.textContent = locale === 'pt' ? 'AR Livre' : locale === 'es' ? 'AR Libre' : 'Free AR'
       } else {
         statusDotEl.classList.add('is-idle')
-        statusLabelEl.textContent = imageTargetCount > 0 ? `${imageTargetCount} TARGETS` : 'SCAN AR'
+        statusLabelEl.textContent = locale === 'pt' ? 'Pronto' : locale === 'es' ? 'Listo' : 'Ready'
       }
     }
 
@@ -605,63 +688,77 @@ ecs.registerComponent({
       })
     }
 
+    const computeSteadyPose = () => {
+      const vw = window.innerWidth || 390
+      const vh = window.innerHeight || 844
+      const aspect = vw / Math.max(1, vh)
+      const isDesktop = vw >= 960
+      const dist = isDesktop ? 2.75 : aspect < 0.72 ? 3.2 : 2.65
+      // Lift slightly on portrait phones so the FULL monument sits cleanly above the compact card!
+      const liftY = isDesktop ? 0 : isMinimized ? 0.08 : 0.34
+      // Shift left of viewport center on desktop so it sits neatly beside the right-docked card
+      const sideOffset = isDesktop ? -0.44 : 0
+
+      const camEid = world.camera.getActiveEid()
+      if (!camEid) {
+        return { pos: { x: sideOffset, y: liftY, z: 0 }, yaw: 0, camPos: { x: 0, y: 1.5, z: 3.65 } }
+      }
+      const camMat = ecs.math.mat4.i()
+      world.getWorldTransform(camEid, camMat)
+      const camPos = ecs.math.vec3.zero()
+      const camQuat = ecs.math.quat.zero()
+      camMat.decomposeT(camPos)
+      camMat.decomposeR(camQuat)
+      const { x: qx, y: qy, z: qz, w: qw } = camQuat
+      const fx = -2 * (qx * qz + qw * qy)
+      const fz = -1 + 2 * (qx * qx + qy * qy)
+      const len = Math.hypot(fx, fz)
+      const dirX = len > 0.001 ? fx / len : 0
+      const dirZ = len > 0.001 ? fz / len : -1
+      // Right vector (forward x up(0,1,0)) = (-dirZ, 0, dirX)
+      const rightX = -dirZ
+      const rightZ = dirX
+      const pos = {
+        x: camPos.x + dirX * dist + rightX * sideOffset,
+        y: anchorMode === 'preview-3d' ? liftY : Math.max(-0.1, camPos.y - 1.25 + liftY),
+        z: camPos.z + dirZ * dist + rightZ * sideOffset,
+      }
+      return {
+        pos,
+        yaw: Math.atan2(camPos.x - pos.x, camPos.z - pos.z),
+        camPos: { x: camPos.x, y: camPos.y, z: camPos.z },
+      }
+    }
+
+    const recenterNow = () => {
+      if (!figureRoot) return
+      const pose = computeSteadyPose()
+      currentBasePos = pose.pos
+      ecs.Position.set(world, figureRoot, currentBasePos)
+      previewYawRad = pose.yaw
+      applyRootRotation(pose.yaw)
+    }
+
     const placeLegend = (mode: AnchorMode, targetPose?: XRImageTargetPose) => {
       if (!figureRoot) return
       anchorMode = mode
 
       if (mode === 'preview-3d') {
         document.body.classList.add('sp-preview-mode')
-        const camEid = world.camera.getActiveEid()
-        if (camEid) {
-          const camMat = ecs.math.mat4.i()
-          world.getWorldTransform(camEid, camMat)
-          const camPos = ecs.math.vec3.zero()
-          const camQuat = ecs.math.quat.zero()
-          camMat.decomposeT(camPos)
-          camMat.decomposeR(camQuat)
-          const { x: qx, y: qy, z: qz, w: qw } = camQuat
-          const fx = -2 * (qx * qz + qw * qy)
-          const fz = -1 + 2 * (qx * qx + qy * qy)
-          const len = Math.hypot(fx, fz)
-          const dirX = len > 0.001 ? fx / len : 0
-          const dirZ = len > 0.001 ? fz / len : -1
-          currentBasePos = { x: camPos.x + dirX * 2.2, y: 0, z: camPos.z + dirZ * 2.2 }
-          ecs.Position.set(world, figureRoot, currentBasePos)
-          previewYawRad = Math.atan2(camPos.x - currentBasePos.x, camPos.z - currentBasePos.z)
-          applyRootRotation(previewYawRad)
-        } else {
-          currentBasePos = { x: 0, y: 0, z: 0 }
-          ecs.Position.set(world, figureRoot, currentBasePos)
-          previewYawRad = 0
-          applyRootRotation(0)
-        }
+        viewLocked = true
+        recenterNow()
         dragHintEl.classList.remove('hidden')
       } else if (mode === 'image-target-slam' && targetPose) {
         document.body.classList.remove('sp-preview-mode')
+        viewLocked = false
         currentBasePos = { x: targetPose.position.x, y: targetPose.position.y, z: targetPose.position.z }
         ecs.Position.set(world, figureRoot, currentBasePos)
         applyRootRotation(computeYawToCamera(currentBasePos.x, currentBasePos.z))
         dragHintEl.classList.add('hidden')
       } else {
         document.body.classList.remove('sp-preview-mode')
-        const camEid = world.camera.getActiveEid()
-        if (camEid) {
-          const camMat = ecs.math.mat4.i()
-          world.getWorldTransform(camEid, camMat)
-          const camPos = ecs.math.vec3.zero()
-          const camQuat = ecs.math.quat.zero()
-          camMat.decomposeT(camPos)
-          camMat.decomposeR(camQuat)
-          const { x: qx, y: qy, z: qz, w: qw } = camQuat
-          const fx = -2 * (qx * qz + qw * qy)
-          const fz = -1 + 2 * (qx * qx + qy * qy)
-          const len = Math.hypot(fx, fz)
-          const dirX = len > 0.001 ? fx / len : 0
-          const dirZ = len > 0.001 ? fz / len : -1
-          currentBasePos = { x: camPos.x + dirX * 1.95, y: 0, z: camPos.z + dirZ * 1.95 }
-          ecs.Position.set(world, figureRoot, currentBasePos)
-          applyRootRotation(Math.atan2(camPos.x - currentBasePos.x, camPos.z - currentBasePos.z))
-        }
+        viewLocked = true
+        recenterNow()
         dragHintEl.classList.add('hidden')
       }
 
@@ -805,7 +902,8 @@ ecs.registerComponent({
         tunnelWrapEl.classList.add('hidden')
       }
 
-      // Contextual feature pills: Animated Replay / Orientable AR Scale Tape / Generations Memory Wall
+      // Contextual feature pills: Stats tab gets Replay & AR Measure; Extras tab gets Portrait View & Memories
+      statsPillsEl.innerHTML = ''
       featurePillsEl.innerHTML = ''
       if (hasAnimatedMoment(legend.id)) {
         const b = document.createElement('button')
@@ -818,7 +916,7 @@ ecs.registerComponent({
           activeModal = 'moment'
           momentCleanup = openAnimatedMomentModal(modalRootEl, legend.id, legend.name, locale, closeModal, syncSoundButton)
         })
-        featurePillsEl.appendChild(b)
+        statsPillsEl.appendChild(b)
       }
       const physComp = PHYSICAL_COMPARISONS.find(c => c.legendId === legend.id)
       if (physComp) {
@@ -842,7 +940,7 @@ ecs.registerComponent({
           }
           renderCardContent(legend)
         })
-        featurePillsEl.appendChild(b)
+        statsPillsEl.appendChild(b)
 
         if (scaleTape.isVisible()) {
           const dirBtn = document.createElement('button')
@@ -863,9 +961,20 @@ ecs.registerComponent({
             }
             renderCardContent(legend)
           })
-          featurePillsEl.appendChild(dirBtn)
+          statsPillsEl.appendChild(dirBtn)
         }
       }
+
+      const portraitBtn = document.createElement('button')
+      portraitBtn.type = 'button'
+      portraitBtn.className = 'sp-feat-chip'
+      portraitBtn.textContent = `🔍 ${locale === 'pt' ? 'Ver Foto Nítida' : locale === 'es' ? 'Ver Foto Nítida' : 'Crisp Photo'}`
+      portraitBtn.addEventListener('click', () => {
+        playTap()
+        openPortraitModal()
+      })
+      featurePillsEl.appendChild(portraitBtn)
+
       const memBtn = document.createElement('button')
       memBtn.type = 'button'
       memBtn.className = 'sp-feat-chip'
@@ -876,6 +985,8 @@ ecs.registerComponent({
         openMemoriesModal(modalRootEl, legend, locale, closeModal)
       })
       featurePillsEl.appendChild(memBtn)
+
+      applyCardTab()
 
       voiceLabelEl.textContent = voice.isPlaying() ? t.stopListening : t.listenLegend
       quizBtn.classList.toggle('is-solved', solved)
@@ -948,8 +1059,10 @@ ecs.registerComponent({
       inlineCreditEl.innerHTML = `${escapeHtml(legend.photoCredit)}${creditLink}`
 
       cardEl.classList.toggle('is-minimized', isMinimized)
+      cardEl.classList.toggle('is-expanded', isCardExpanded && !isMinimized)
       cardEl.classList.remove('hidden')
       bottomDockEl.classList.add('hidden')
+      syncStageControls()
       window.requestAnimationFrame(syncSubtitleOffset)
     }
 
@@ -1020,7 +1133,38 @@ ecs.registerComponent({
       }
     }
 
+    const openPortraitModal = () => {
+      const legend = getLegend(currentLegendId)
+      if (!legend || !catalog) return
+      const passport = loadPassport()
+      const pool = devMode ? catalog.legends : catalog.legends.filter(l => passport.discovered.includes(l.id))
+      activeModal = 'portrait'
+      openPortraitViewerModal({
+        container: modalRootEl,
+        legend,
+        locale,
+        eraBlend,
+        canNavigate: pool.length >= 2,
+        onEraChange: (next) => {
+          eraBlend = next
+          tunnelSliderEl.value = String(Math.round(eraBlend * 100))
+          pedestal.setAccentColor(lerpHexColor([212, 175, 55], [0, 224, 122], eraBlend))
+          if (eraTimer !== null) window.clearTimeout(eraTimer)
+          eraTimer = window.setTimeout(() => {
+            const active = getLegend(currentLegendId)
+            if (active && isPlaced) applyTotemToEntity(active)
+          }, 60)
+        },
+        onStepLegend: (delta) => {
+          stepLegend(delta)
+          openPortraitModal()
+        },
+        onClose: closeModal,
+      })
+    }
+
     const openDailyFact = () => {
+      factBannerEl.classList.add('hidden')
       activeModal = 'fact'
       openDailyFactModal(
         modalRootEl,
@@ -1562,6 +1706,26 @@ ecs.registerComponent({
       syncSoundButton()
       showToast(muted ? (locale === 'pt' ? '🔇 Som silenciado' : locale === 'es' ? '🔇 Sonido silenciado' : '🔇 Sound muted') : (locale === 'pt' ? '🔊 Som ativado' : locale === 'es' ? '🔊 Sonido activado' : '🔊 Sound on'))
     })
+    stagePhotoBtn.addEventListener('click', () => { playTap(); openPortraitModal() })
+    stageCenterBtn.addEventListener('click', () => {
+      playTap()
+      recenterNow()
+      showToast(locale === 'pt' ? '◎ Lenda centrada' : locale === 'es' ? '◎ Leyenda centrada' : '◎ Legend centered')
+    })
+    stageLockBtn.addEventListener('click', () => {
+      playTap()
+      viewLocked = !viewLocked
+      if (viewLocked) recenterNow()
+      updateTopChrome()
+      showToast(viewLocked
+        ? (locale === 'pt' ? '📌 Modo estável — não foge do ecrã' : locale === 'es' ? '📌 Modo estable activo' : '📌 Steady view — stays framed')
+        : (locale === 'pt' ? '🌍 AR livre — anda à volta da placa' : locale === 'es' ? '🌍 AR libre activo' : '🌍 Free AR — walk around the plaque'))
+    })
+    fbOpenBtn.addEventListener('click', () => { playTap(); openDailyFact() })
+    fbCloseBtn.addEventListener('click', () => { playTap(); factBannerEl.classList.add('hidden') })
+    ctabStoryBtn.addEventListener('click', () => { playTap(); cardTab = 'story'; applyCardTab() })
+    ctabStatsBtn.addEventListener('click', () => { playTap(); cardTab = 'stats'; applyCardTab() })
+    ctabExtrasBtn.addEventListener('click', () => { playTap(); cardTab = 'extras'; applyCardTab() })
     tunnelSliderEl.addEventListener('input', () => {
       eraBlend = Number(tunnelSliderEl.value) / 100
       pedestal.setAccentColor(lerpHexColor([212, 175, 55], [0, 224, 122], eraBlend))
@@ -1571,13 +1735,11 @@ ecs.registerComponent({
         if (legend && isPlaced) applyTotemToEntity(legend)
       }, 45)
     })
-    mapTopBtn.addEventListener('click', openMapModal)
-    mapDockBtn.addEventListener('click', openMapModal)
-    scanDockBtn.addEventListener('click', () => openScannerModal())
-    passportBtn.addEventListener('click', openPassportModal)
-    infoBtn.addEventListener('click', openInfoModal)
+    mapDockBtn.addEventListener('click', () => { playTap(); openMapModal() })
+    scanDockBtn.addEventListener('click', () => { playTap(); openScannerModal() })
+    passportBtn.addEventListener('click', () => { playTap(); openPassportModal() })
+    infoBtn.addEventListener('click', () => { playTap(); openInfoModal() })
     photoBtn.addEventListener('click', handleCapturePhoto)
-    photoTopBtn.addEventListener('click', handleCapturePhoto)
     quizBtn.addEventListener('click', openQuizModal)
     ctaLinkEl.addEventListener('click', () => analytics.track('cta_clicked', currentLegendId))
     prevBtn.addEventListener('click', () => stepLegend(-1))
@@ -1585,12 +1747,24 @@ ecs.registerComponent({
 
     const toggleMinimize = () => {
       isMinimized = !isMinimized
+      if (isMinimized) isCardExpanded = false
+      if (isPlaced && viewLocked) recenterNow()
       const legend = getLegend(currentLegendId)
       if (legend) renderCardContent(legend)
     }
 
     minCardBtn.addEventListener('click', toggleMinimize)
-    cardHandleEl.addEventListener('click', toggleMinimize)
+    cardHandleEl.addEventListener('click', () => {
+      if (isMinimized) {
+        isMinimized = false
+        isCardExpanded = false
+      } else {
+        isCardExpanded = !isCardExpanded
+      }
+      if (isPlaced && viewLocked) recenterNow()
+      const legend = getLegend(currentLegendId)
+      if (legend) renderCardContent(legend)
+    })
     cardHandleEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
@@ -1665,6 +1839,8 @@ ecs.registerComponent({
       if (activeModal === 'info') openInfoModal()
       if (activeModal === 'fact') openDailyFact()
       if (activeModal === 'extras') openExtrasModal()
+      if (activeModal === 'portrait') openPortraitModal()
+      if (!factBannerEl.classList.contains('hidden')) showDailyFactBanner()
     }
 
     langBtn.addEventListener('click', (e) => {
@@ -1733,7 +1909,6 @@ ecs.registerComponent({
       const target = e.target as HTMLElement | null
       if (target?.closest('#sporting-plaque-ui')) return
       previewDragActive = true
-      previewAutoSpin = false
       previewDragLastX = e.clientX
     }
     const onPointerMove = (e: PointerEvent) => {
@@ -1808,16 +1983,16 @@ ecs.registerComponent({
           dismissSplash()
           if (params.get('no-fact') !== '1' && shouldShowDailyFactToday()) {
             window.setTimeout(() => {
-              if (!isDisposed && activeModal === 'none') openDailyFact()
+              if (!isDisposed && activeModal === 'none') showDailyFactBanner()
             }, 420)
           }
         }, 280)
       } else {
-        // Mobile AR: stay in dynamic discovery/scanner mode + show Daily Curiosity card once
+        // Mobile AR: stay in dynamic discovery/scanner mode + non-blocking curiosity banner
         window.setTimeout(() => {
           dismissSplash()
           if (!isDisposed && params.get('no-fact') !== '1' && shouldShowDailyFactToday() && activeModal === 'none') {
-            openDailyFact()
+            showDailyFactBanner()
           }
         }, 320)
 
@@ -1843,12 +2018,12 @@ ecs.registerComponent({
       orchestra.tick(dtSec, elapsedSec)
 
       if (photoEntity) {
-        const targetHeight = activeIsCutout ? 1.56 : 1.48
-        const baseY = activeIsCutout ? targetHeight * 0.5 + 0.02 : targetHeight * 0.5 + 0.1
-        const hover = Math.sin(elapsedSec * 1.4) * 0.022
+        const targetHeight = activeIsCutout ? 1.54 : 1.46
+        const baseY = activeIsCutout ? targetHeight * 0.5 + 0.02 : targetHeight * 0.5 + 0.08
+        // Zero vertical bobbing — calm, rock-steady museum portrait presentation!
         ecs.Position.set(world, photoEntity, {
           x: 0,
-          y: baseY + anim.entranceLiftY + hover,
+          y: baseY + anim.entranceLiftY,
           z: 0,
         })
         const s = anim.entranceScale
@@ -1863,17 +2038,37 @@ ecs.registerComponent({
       }
 
       if (anchorMode === 'preview-3d') {
-        if (previewAutoSpin && !previewDragActive) {
-          previewYawRad = Math.sin(elapsedSec * 0.45) * 0.24
-          applyRootRotation(previewYawRad)
+        // Rock-steady pedestal: NEVER auto-spins or drifts unless user explicitly drags!
+      } else if (figureRoot && viewLocked) {
+        // Generous 22° deadzone in live camera steady mode: stays STILL while reading,
+        // glides calmly back into view only if you turn far away!
+        const desired = computeSteadyPose()
+        const curYaw = computeYawToCamera(currentBasePos.x, currentBasePos.z)
+        let angleOff = desired.yaw - curYaw
+        while (angleOff > Math.PI) angleOff -= Math.PI * 2
+        while (angleOff < -Math.PI) angleOff += Math.PI * 2
+        const distDrift = Math.hypot(desired.pos.x - currentBasePos.x, desired.pos.z - currentBasePos.z)
+        if (Math.abs(angleOff) > 0.38 || distDrift > 1.25) {
+          const k = Math.min(1, dtSec * 3.0)
+          currentBasePos = {
+            x: currentBasePos.x + (desired.pos.x - currentBasePos.x) * k,
+            y: currentBasePos.y + (desired.pos.y - currentBasePos.y) * k,
+            z: currentBasePos.z + (desired.pos.z - currentBasePos.z) * k,
+          }
+          ecs.Position.set(world, figureRoot, currentBasePos)
         }
-      } else if (figureRoot) {
         const targetYaw = computeYawToCamera(currentBasePos.x, currentBasePos.z)
         let diff = targetYaw - lastYawRad
         while (diff > Math.PI) diff -= Math.PI * 2
         while (diff < -Math.PI) diff += Math.PI * 2
-        const lerp = Math.min(1, dtSec * 3.8)
-        applyRootRotation(lastYawRad + diff * lerp)
+        applyRootRotation(lastYawRad + diff * Math.min(1, dtSec * 4.2))
+      } else if (figureRoot) {
+        // Free AR mode on physical plaque: stays anchored on ground, gently turns to face viewer
+        const targetYaw = computeYawToCamera(currentBasePos.x, currentBasePos.z)
+        let diff = targetYaw - lastYawRad
+        while (diff > Math.PI) diff -= Math.PI * 2
+        while (diff < -Math.PI) diff += Math.PI * 2
+        applyRootRotation(lastYawRad + diff * Math.min(1, dtSec * 2.5))
       }
     }
 
