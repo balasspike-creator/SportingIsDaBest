@@ -8,8 +8,13 @@ import { renderLegendTotem } from './ar/totem-renderer'
 import { createPedestalController } from './ar/pedestal'
 import { initImageTargetBridge } from './ar/image-targets'
 import { matchLegendsByText, scanFrameWithOcr } from './ar/plaque-matcher'
+import { createScaleTapeController } from './ar/scale-tape'
+import { createOrchestraController } from './ar/orchestra'
+import { FIVE_VIOLINS_IDS, PHYSICAL_COMPARISONS } from './data/trivia'
 import { captureCommemorativePhoto, type CapturedPhoto } from './ui/photo-capture'
 import { renderRouteMapModal } from './ui/route-map'
+import { getMomentButtonLabel, hasAnimatedMoment, openAnimatedMomentModal } from './ui/moments'
+import { openDailyFactModal, openExtrasHubModal, openMemoriesModal } from './ui/features'
 import { UI_STYLES } from './ui/styles'
 import type { AnchorMode, LegendCoords, LegendData, LegendsCatalog, Locale, XRImageTargetPose } from './types'
 
@@ -76,9 +81,13 @@ ecs.registerComponent({
     let renderToken = 0
     let toastTimer: number | null = null
     let activePhoto: CapturedPhoto | null = null
-    let activeModal: 'none' | 'quiz' | 'passport' | 'map' | 'scan' | 'photo' | 'info' = 'none'
+    let activeModal: 'none' | 'quiz' | 'passport' | 'map' | 'scan' | 'photo' | 'info' | 'fact' | 'extras' | 'moment' | 'memories' = 'none'
     let userCoords: LegendCoords | null = null
     let gpsWatchId: number | null = null
+    let juniorMode = false
+    let eraBlend = 0
+    let eraTimer: number | null = null
+    let momentCleanup: (() => void) | null = null
     let elapsedSec = 0
     let lastYawRad = 0
     let previewYawRad = 0
@@ -90,6 +99,8 @@ ecs.registerComponent({
     let currentBasePos = { x: 0, y: 0, z: 0 }
 
     const pedestal = createPedestalController()
+    const scaleTape = createScaleTapeController()
+    const orchestra = createOrchestraController()
     const voice = createVoiceController()
 
     if (figureRoot) {
@@ -118,6 +129,7 @@ ecs.registerComponent({
           </div>
         </div>
         <div class="sp-top-actions">
+          <button type="button" class="sp-icon-pill is-gold" id="sp-extras-btn" aria-label="Extras">✦</button>
           <button type="button" class="sp-icon-pill is-gold" id="sp-map-top-btn" aria-label="Mapa">
             <span>⌖</span><span id="sp-map-top-label">Mapa</span>
           </button>
@@ -206,6 +218,13 @@ ecs.registerComponent({
         </div>
         <div class="sp-card-body">
           <div class="sp-stats-row" id="sp-stats-row"></div>
+          <div class="sp-violins-bar hidden" id="sp-violins-bar"></div>
+          <div class="sp-tunnel-row hidden" id="sp-tunnel-row">
+            <span id="sp-tunnel-left">Arquivo</span>
+            <input type="range" min="0" max="100" value="0" class="sp-tunnel-slider" id="sp-tunnel-slider" aria-label="Túnel do Tempo" />
+            <span id="sp-tunnel-right">Hoje</span>
+          </div>
+          <div class="sp-feature-pills" id="sp-feature-pills"></div>
           <div class="sp-action-row">
             <button type="button" class="sp-action-btn is-voice" id="sp-voice-btn">
               <span id="sp-voice-icon">▶</span>
@@ -248,6 +267,7 @@ ecs.registerComponent({
     const brandTagEl = $<HTMLSpanElement>('sp-brand-tag')
     const statusDotEl = $<HTMLElement>('sp-status-dot')
     const statusLabelEl = $<HTMLSpanElement>('sp-status-label')
+    const extrasBtn = $<HTMLButtonElement>('sp-extras-btn')
     const mapTopBtn = $<HTMLButtonElement>('sp-map-top-btn')
     const mapTopLabelEl = $<HTMLSpanElement>('sp-map-top-label')
     const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
@@ -281,6 +301,12 @@ ecs.registerComponent({
     const athleteNameEl = $<HTMLHeadingElement>('sp-athlete-name')
     const athleteYearsEl = $<HTMLSpanElement>('sp-athlete-years')
     const statsRowEl = $<HTMLDivElement>('sp-stats-row')
+    const violinsBarEl = $<HTMLDivElement>('sp-violins-bar')
+    const tunnelRowEl = $<HTMLDivElement>('sp-tunnel-row')
+    const tunnelSliderEl = $<HTMLInputElement>('sp-tunnel-slider')
+    const tunnelLeftEl = $<HTMLSpanElement>('sp-tunnel-left')
+    const tunnelRightEl = $<HTMLSpanElement>('sp-tunnel-right')
+    const featurePillsEl = $<HTMLDivElement>('sp-feature-pills')
     const voiceBtn = $<HTMLButtonElement>('sp-voice-btn')
     const voiceIconEl = $<HTMLSpanElement>('sp-voice-icon')
     const voiceLabelEl = $<HTMLSpanElement>('sp-voice-label')
@@ -446,7 +472,7 @@ ecs.registerComponent({
     const applyTotemToEntity = async (legend: LegendData) => {
       const token = ++renderToken
       pedestal.setAccentColor(legend.accentColor)
-      const rendered = await renderLegendTotem(legend, locale, legend.imageUrl)
+      const rendered = await renderLegendTotem(legend, locale, legend.imageUrl, eraBlend)
       if (isDisposed || token !== renderToken || !photoEntity) return
 
       activeAspect = rendered.aspect
@@ -633,6 +659,94 @@ ecs.registerComponent({
         .map(s => `<div class="sp-stat-box"><strong>${escapeHtml(s.value)}</strong><span>${escapeHtml(pickText(s.label, locale))}</span></div>`)
         .join('')
 
+      // Cinco Violinos reunion tracker & 3D Orchestra celebration trigger
+      const isViolin = (FIVE_VIOLINS_IDS as readonly string[]).includes(legend.id)
+      if (isViolin) {
+        const reunited = FIVE_VIOLINS_IDS.filter(id => passport.discovered.includes(id)).length
+        const dots = FIVE_VIOLINS_IDS.map(id => `<i class="${passport.discovered.includes(id) ? 'is-on' : ''}"></i>`).join('')
+        violinsBarEl.classList.remove('hidden')
+        violinsBarEl.innerHTML = `
+          <span>♪ Cinco Violinos: ${reunited}/5</span>
+          <span class="sp-violins-dots">${dots}</span>
+          <button type="button" class="sp-feat-chip${orchestra.isActive() ? ' active' : ''}" id="sp-orchestra-btn">
+            ${orchestra.isActive() ? '■' : '♪'} ${locale === 'pt' ? 'Orquestra' : locale === 'es' ? 'Orquesta' : 'Orchestra'}
+          </button>
+        `
+        violinsBarEl.querySelector('#sp-orchestra-btn')?.addEventListener('click', () => {
+          if (orchestra.isActive()) {
+            orchestra.stop()
+          } else if (figureRoot && window.THREE) {
+            const rootObj = world.three?.entityToObject?.get(figureRoot)
+            if (rootObj) {
+              orchestra.start(rootObj, window.THREE)
+              world.three?.notifyChanged?.(rootObj)
+              spawnConfetti()
+              showToast('♪ Os Cinco Violinos em Orquestra!')
+            }
+          }
+          renderCardContent(legend)
+        })
+      } else {
+        violinsBarEl.classList.add('hidden')
+      }
+
+      // Time Tunnel slider (shown on legends with real photography)
+      if (legend.imageUrl && legend.portraitMode !== 'monogram') {
+        tunnelRowEl.classList.remove('hidden')
+        tunnelLeftEl.textContent = locale === 'pt' ? 'Época' : locale === 'es' ? 'Época' : 'Archive'
+        tunnelRightEl.textContent = locale === 'pt' ? 'Hoje' : locale === 'es' ? 'Hoy' : 'Today'
+        tunnelSliderEl.value = String(Math.round(eraBlend * 100))
+      } else {
+        tunnelRowEl.classList.add('hidden')
+      }
+
+      // Contextual feature pills: Animated Replay / Real AR Scale Tape / Generations Memory Wall
+      featurePillsEl.innerHTML = ''
+      if (hasAnimatedMoment(legend.id)) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = 'sp-feat-chip'
+        b.textContent = `▶ ${getMomentButtonLabel(legend.id, locale)}`
+        b.addEventListener('click', () => {
+          momentCleanup?.()
+          activeModal = 'moment'
+          momentCleanup = openAnimatedMomentModal(modalRootEl, legend.id, legend.name, locale, closeModal)
+        })
+        featurePillsEl.appendChild(b)
+      }
+      const physComp = PHYSICAL_COMPARISONS.find(c => c.legendId === legend.id)
+      if (physComp) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = scaleTape.isVisible() ? 'sp-feat-chip active' : 'sp-feat-chip'
+        b.textContent = scaleTape.isVisible()
+          ? `✕ ${physComp.meters} m`
+          : `↔ ${locale === 'pt' ? 'Medir' : locale === 'es' ? 'Medir' : 'Measure'} ${physComp.meters} m`
+        b.addEventListener('click', () => {
+          if (scaleTape.isVisible()) {
+            scaleTape.hide()
+          } else if (figureRoot && window.THREE) {
+            const rootObj = world.three?.entityToObject?.get(figureRoot)
+            if (rootObj) {
+              scaleTape.show(rootObj, window.THREE, physComp)
+              world.three?.notifyChanged?.(rootObj)
+              showToast(pickText(physComp.headline, locale))
+            }
+          }
+          renderCardContent(legend)
+        })
+        featurePillsEl.appendChild(b)
+      }
+      const memBtn = document.createElement('button')
+      memBtn.type = 'button'
+      memBtn.className = 'sp-feat-chip'
+      memBtn.textContent = `❝ ${locale === 'pt' ? 'Memórias' : locale === 'es' ? 'Memorias' : 'Memories'}`
+      memBtn.addEventListener('click', () => {
+        activeModal = 'memories'
+        openMemoriesModal(modalRootEl, legend, locale, closeModal)
+      })
+      featurePillsEl.appendChild(memBtn)
+
       voiceLabelEl.textContent = voice.isPlaying() ? t.stopListening : t.listenLegend
       quizBtn.classList.toggle('is-solved', solved)
       quizLabelEl.textContent = solved ? t.quizSolved : t.quizBtn
@@ -703,6 +817,7 @@ ecs.registerComponent({
 
       if (legend.id !== currentLegendId) {
         stopVoiceUi()
+        scaleTape.hide()
         currentTopicIndex = 0
       }
 
@@ -741,6 +856,8 @@ ecs.registerComponent({
     }
 
     const closeModal = () => {
+      momentCleanup?.()
+      momentCleanup = null
       activeModal = 'none'
       modalRootEl.classList.add('hidden')
       modalRootEl.innerHTML = ''
@@ -748,6 +865,43 @@ ecs.registerComponent({
         URL.revokeObjectURL(activePhoto.url)
         activePhoto = null
       }
+    }
+
+    const openDailyFact = () => {
+      activeModal = 'fact'
+      openDailyFactModal(
+        modalRootEl,
+        locale,
+        undefined,
+        (legendId) => {
+          closeModal()
+          if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
+          openLegend(legendId)
+        },
+        closeModal
+      )
+    }
+
+    const openExtrasModal = () => {
+      if (!catalog) return
+      activeModal = 'extras'
+      openExtrasHubModal({
+        container: modalRootEl,
+        legends: catalog.legends,
+        passport: loadPassport(),
+        locale,
+        juniorMode,
+        onToggleJunior: () => {
+          juniorMode = !juniorMode
+          showToast(juniorMode ? '🦁 Modo Júnior ativado!' : 'Modo Júnior desativado')
+        },
+        onOpenDailyFact: openDailyFact,
+        onOpenLegend: (id) => {
+          if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
+          openLegend(id)
+        },
+        onClose: closeModal,
+      })
     }
 
     const toggleGps = () => {
@@ -1219,6 +1373,15 @@ ecs.registerComponent({
     }
 
     // Wire events
+    extrasBtn.addEventListener('click', openExtrasModal)
+    tunnelSliderEl.addEventListener('input', () => {
+      eraBlend = Number(tunnelSliderEl.value) / 100
+      if (eraTimer !== null) window.clearTimeout(eraTimer)
+      eraTimer = window.setTimeout(() => {
+        const legend = getLegend(currentLegendId)
+        if (legend && isPlaced) applyTotemToEntity(legend)
+      }, 40)
+    })
     mapTopBtn.addEventListener('click', openMapModal)
     mapDockBtn.addEventListener('click', openMapModal)
     scanDockBtn.addEventListener('click', () => openScannerModal())
@@ -1445,24 +1608,34 @@ ecs.registerComponent({
           dismissSplash()
         }, 280)
       } else if (forcedPreview || isLikelyDesktop()) {
-        // Desktop / preview: show featured monument cleanly with Map + Scan right in reach
+        // Desktop / preview: show featured monument cleanly + Daily Historical Curiosity card
         window.setTimeout(() => {
           if (isDisposed || isArCameraActive) return
           placeLegend('preview-3d')
           openLegend(currentLegendId, true)
           dismissSplash()
+          if (params.get('no-fact') !== '1') {
+            window.setTimeout(() => {
+              if (!isDisposed && activeModal === 'none') openDailyFact()
+            }, 420)
+          }
         }, 280)
       } else {
-        // Mobile AR: stay in dynamic discovery/scanner mode (no spoilers until scanned!)
-        window.setTimeout(dismissSplash, 320)
+        // Mobile AR: stay in dynamic discovery/scanner mode + show Daily Curiosity card once
+        window.setTimeout(() => {
+          dismissSplash()
+          if (!isDisposed && params.get('no-fact') !== '1' && activeModal === 'none') {
+            openDailyFact()
+          }
+        }, 320)
 
-        // Safety fallback: if camera doesn't start within 2.4s, open interactive 3D showcase
+        // Safety fallback: if camera doesn't start within 2.6s, open interactive 3D showcase
         window.setTimeout(() => {
           if (isDisposed || isArCameraActive || isPlaced || activeModal !== 'none') return
           placeLegend('preview-3d')
           openLegend(currentLegendId, true)
           showToast(UI_COPY[locale].cameraErrorTitle)
-        }, 2400)
+        }, 2600)
       }
     })
 
@@ -1474,6 +1647,8 @@ ecs.registerComponent({
       ensurePedestalAttached()
 
       const anim = pedestal.tick(dtSec, elapsedSec)
+      scaleTape.tick(elapsedSec)
+      orchestra.tick(dtSec, elapsedSec)
 
       if (photoEntity) {
         const targetHeight = activeIsCutout ? 1.56 : 1.48
@@ -1516,8 +1691,12 @@ ecs.registerComponent({
         isDisposed = true
         analytics.flushDwell()
         voice.stop()
+        momentCleanup?.()
+        if (eraTimer !== null) window.clearTimeout(eraTimer)
         if (gpsWatchId !== null) navigator.geolocation?.clearWatch(gpsWatchId)
         imageTargetBridge.dispose()
+        scaleTape.dispose()
+        orchestra.dispose()
         pedestal.dispose()
         disposeTotemTexture()
         if (toastTimer !== null) window.clearTimeout(toastTimer)

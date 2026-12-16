@@ -1522,6 +1522,255 @@ body.sp-preview-mode {
   transform: scale(0.95);
 }
 
+/* Daily Fact startup modal */
+#sporting-plaque-ui .sp-fact-modal {
+  text-align: center;
+  background: linear-gradient(160deg, #0b3c27 0%, #051c12 65%, #03110b 100%);
+  border: 1.5px solid var(--sp-gold);
+}
+
+#sporting-plaque-ui .sp-fact-crest-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+#sporting-plaque-ui .sp-fact-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(230, 194, 90, 0.16);
+  border: 1px solid var(--sp-border-gold);
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-fact-years {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sp-green-glow);
+  margin-bottom: 4px;
+}
+
+#sporting-plaque-ui .sp-fact-title {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-fact-body {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #e4f4ec;
+}
+
+/* Extras Hub Grid */
+#sporting-plaque-ui .sp-extras-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+#sporting-plaque-ui .sp-extra-tile {
+  text-align: left;
+  padding: 13px 12px;
+  border-radius: 15px;
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+#sporting-plaque-ui .sp-extra-tile:hover,
+#sporting-plaque-ui .sp-extra-tile:active {
+  background: rgba(0, 168, 89, 0.18);
+  border-color: var(--sp-gold);
+  transform: scale(0.98);
+}
+
+#sporting-plaque-ui .sp-extra-tile span {
+  font-size: 20px;
+}
+
+#sporting-plaque-ui .sp-extra-tile strong {
+  font-size: 13px;
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-extra-tile small {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--sp-muted);
+}
+
+#sporting-plaque-ui .sp-trail-card {
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Time Tunnel slider inside legend card */
+#sporting-plaque-ui .sp-tunnel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#sporting-plaque-ui .sp-tunnel-row span {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sp-muted);
+  white-space: nowrap;
+}
+
+#sporting-plaque-ui .sp-tunnel-slider {
+  flex: 1 1 auto;
+  accent-color: var(--sp-gold);
+  height: 4px;
+  cursor: pointer;
+}
+
+/* Feature chip strip inside card (Replay / Measure AR / Memories) */
+#sporting-plaque-ui .sp-feature-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+#sporting-plaque-ui .sp-feat-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 194, 90, 0.42);
+  background: rgba(230, 194, 90, 0.1);
+  color: #f9e8a2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#sporting-plaque-ui .sp-feat-chip.active {
+  background: var(--sp-green);
+  border-color: var(--sp-green-glow);
+  color: #fff;
+}
+
+/* Cinco Violinos reunion tracker */
+#sporting-plaque-ui .sp-violins-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(230, 194, 90, 0.14), rgba(0, 168, 89, 0.16));
+  border: 1px solid var(--sp-border-gold);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-violins-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+#sporting-plaque-ui .sp-violins-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(230, 194, 90, 0.5);
+  display: inline-block;
+}
+
+#sporting-plaque-ui .sp-violins-dots i.is-on {
+  background: var(--sp-gold);
+  box-shadow: 0 0 8px var(--sp-gold);
+}
+
+/* Memories wall */
+#sporting-plaque-ui .sp-mem-form {
+  margin-bottom: 12px;
+}
+
+#sporting-plaque-ui .sp-mem-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+#sporting-plaque-ui .sp-mem-list {
+  display: grid;
+  gap: 8px;
+}
+
+#sporting-plaque-ui .sp-mem-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+}
+
+#sporting-plaque-ui .sp-mem-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+
+#sporting-plaque-ui .sp-mem-meta strong {
+  color: #f9e8a2;
+}
+
+#sporting-plaque-ui .sp-mem-meta span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 168, 89, 0.24);
+  font-size: 10px;
+  color: #a7f3d0;
+}
+
+#sporting-plaque-ui .sp-mem-del {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+#sporting-plaque-ui .sp-mem-item p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: #eef6f1;
+}
+
 /* Active legend card */
 #sporting-plaque-ui .sp-scan-match em {
   font-style: normal;

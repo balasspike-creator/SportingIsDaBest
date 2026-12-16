@@ -169,7 +169,8 @@ function drawArchivalMonolith(
   img: HTMLImageElement | null,
   legend: LegendData,
   locale: Locale,
-  crestImg: HTMLImageElement | null = null
+  crestImg: HTMLImageElement | null = null,
+  eraBlend = 0
 ): TotemRenderResult {
   const W = 768
   const H = 1088
@@ -206,17 +207,20 @@ function drawArchivalMonolith(
   ctx.fillRect(frameX, frameY, frameW, frameH)
 
   if (img) {
-    // Photo area fills top ~82% cleanly with balanced archival contrast
+    // Photo area fills top ~82% cleanly; Time Tunnel slider morphs archival sepia <-> modern vibrant!
     const photoH = Math.round(frameH * 0.84)
+    const sat = (0.28 + eraBlend * 0.92).toFixed(2)
+    const sepia = ((1 - eraBlend) * 0.34).toFixed(2)
+    const contrast = (1.14 - eraBlend * 0.04).toFixed(2)
     ctx.save()
-    ctx.filter = 'contrast(1.12) brightness(1.03) saturate(0.28)'
+    ctx.filter = `contrast(${contrast}) brightness(1.03) saturate(${sat}) sepia(${sepia})`
     drawCoverImage(ctx, img, frameX, frameY, frameW, photoH, 0.16)
     ctx.restore()
 
     // Subtle Sporting emerald shadow tint for cohesive museum tone
     const tint = ctx.createLinearGradient(0, frameY, 0, frameY + photoH)
-    tint.addColorStop(0, 'rgba(6, 46, 29, 0.22)')
-    tint.addColorStop(0.55, 'rgba(0, 168, 89, 0.06)')
+    tint.addColorStop(0, eraBlend > 0.5 ? 'rgba(0, 168, 89, 0.10)' : 'rgba(6, 46, 29, 0.24)')
+    tint.addColorStop(0.55, 'rgba(0, 168, 89, 0.05)')
     tint.addColorStop(1, 'rgba(3, 18, 12, 0.96)')
     ctx.fillStyle = tint
     ctx.fillRect(frameX, frameY, frameW, photoH)
@@ -407,12 +411,13 @@ function drawArchivalMonolith(
 export async function renderLegendTotem(
   legend: LegendData,
   locale: Locale,
-  overrideUrl?: string
+  overrideUrl?: string,
+  eraBlend = 0
 ): Promise<TotemRenderResult> {
   const url = overrideUrl ?? legend.imageUrl
   if (!url || legend.portraitMode === 'monogram') {
     const crestImg = await loadImage('./assets/sporting-crest.svg').catch(() => null)
-    return drawArchivalMonolith(null, legend, locale, crestImg)
+    return drawArchivalMonolith(null, legend, locale, crestImg, eraBlend)
   }
 
   let img: HTMLImageElement | null = null
@@ -427,5 +432,5 @@ export async function renderLegendTotem(
   }
 
   const crestImg = img ? null : await loadImage('./assets/sporting-crest.svg').catch(() => null)
-  return drawArchivalMonolith(img, legend, locale, crestImg)
+  return drawArchivalMonolith(img, legend, locale, crestImg, eraBlend)
 }
