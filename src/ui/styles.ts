@@ -30,7 +30,7 @@ body.sp-preview-mode {
     radial-gradient(ellipse 80% 55% at 50% 35%, rgba(0, 168, 89, 0.24) 0%, rgba(7, 38, 25, 0.92) 55%, #020c08 100%) !important;
 }
 
-/* Top navigation bar */
+/* Unified Sporting frosted-glass top navigation bar */
 #sporting-plaque-ui .sp-topbar {
   position: fixed;
   top: calc(10px + env(safe-area-inset-top));
@@ -40,22 +40,126 @@ body.sp-preview-mode {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
+  gap: 10px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(5, 30, 19, 0.92) 0%, rgba(4, 22, 14, 0.88) 50%, rgba(5, 30, 19, 0.92) 100%);
+  border: 1px solid rgba(230, 194, 90, 0.38);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
 }
 
 #sporting-plaque-ui .sp-brand-pill {
-  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 5px 12px 5px 6px;
+  padding: 0 6px 0 0;
+  flex: 0 0 auto;
+}
+
+#sporting-plaque-ui .sp-topbar-center {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+#sporting-plaque-ui .sp-topbar-nav {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
   border-radius: 999px;
-  background: rgba(5, 24, 16, 0.84);
-  border: 1px solid var(--sp-border-gold);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#sporting-plaque-ui .sp-tnav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #dceee4;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+#sporting-plaque-ui .sp-tnav-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+#sporting-plaque-ui .sp-tnav-btn.is-primary {
+  background: linear-gradient(135deg, #00A859 0%, #007d44 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 168, 89, 0.4);
+}
+
+#sporting-plaque-ui .sp-tnav-count {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(230, 194, 90, 0.22);
+  border: 1px solid rgba(230, 194, 90, 0.45);
+  color: #f9e8a2;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+#sporting-plaque-ui .sp-topbar-prog {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  max-width: 140px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 194, 90, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f9e8a2;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-tp-meta {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+#sporting-plaque-ui .sp-tp-track {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  display: block;
+}
+
+#sporting-plaque-ui .sp-tp-track > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--sp-green-glow), var(--sp-gold));
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
+
+#sporting-plaque-ui .sp-top-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.16);
+  margin-right: 2px;
+  flex: 0 0 auto;
 }
 
 #sporting-plaque-ui .sp-crest-badge {
@@ -122,23 +226,25 @@ body.sp-preview-mode {
 }
 
 #sporting-plaque-ui .sp-icon-pill {
-  height: 36px;
-  min-width: 36px;
-  padding: 0 11px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(5, 24, 16, 0.82);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
   color: #fff;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   cursor: pointer;
   transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+#sporting-plaque-ui .sp-icon-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
 #sporting-plaque-ui .sp-icon-pill:active {
@@ -2063,7 +2169,7 @@ body.sp-preview-mode {
 /* Floating Hologram Stage Controls (Ver Foto / Centrar / Fixo ↔ AR) */
 #sporting-plaque-ui .sp-stage-controls {
   position: fixed;
-  top: calc(58px + env(safe-area-inset-top));
+  top: calc(64px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 24;
@@ -2388,6 +2494,36 @@ body.sp-preview-mode {
     top: auto;
     bottom: 72px;
     left: calc((100vw - 412px) / 2);
+  }
+}
+
+@media (min-width: 760px) {
+  #sporting-plaque-ui .sp-topbar-nav {
+    display: inline-flex;
+  }
+  #sporting-plaque-ui .sp-topbar-prog {
+    display: none;
+  }
+  #sporting-plaque-ui .sp-bottom-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 460px) {
+  #sporting-plaque-ui .sp-topbar {
+    gap: 5px;
+    padding: 4px 6px 4px 5px;
+  }
+  #sporting-plaque-ui .sp-topbar-prog {
+    max-width: 96px;
+    padding: 3px 7px;
+  }
+  #sporting-plaque-ui .sp-top-divider {
+    display: none;
+  }
+  #sporting-plaque-ui .sp-brand-title {
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
   }
 }
 `

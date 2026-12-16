@@ -148,11 +148,33 @@ ecs.registerComponent({
         <div class="sp-brand-pill">
           ${CREST_IMG}
           <div class="sp-brand-copy">
-            <span class="sp-brand-title" id="sp-brand-tag">Museu AR</span>
+            <span class="sp-brand-title" id="sp-brand-tag">Museu Sporting AR</span>
             <span class="sp-anchor-status"><i class="sp-status-dot is-idle" id="sp-status-dot"></i><span id="sp-status-label">SLAM</span></span>
           </div>
         </div>
+        <div class="sp-topbar-center">
+          <nav class="sp-topbar-nav" aria-label="Atalhos">
+            <button type="button" class="sp-tnav-btn" id="sp-tnav-map">
+              <span aria-hidden="true">⌖</span><span id="sp-tnav-map-lbl">Mapa</span>
+            </button>
+            <button type="button" class="sp-tnav-btn is-primary" id="sp-tnav-scan">
+              <span aria-hidden="true">⌕</span><span id="sp-tnav-scan-lbl">Scan</span>
+            </button>
+            <button type="button" class="sp-tnav-btn" id="sp-tnav-pass">
+              <span aria-hidden="true">★</span><span id="sp-tnav-pass-lbl">Passaporte</span>
+              <span class="sp-tnav-count" id="sp-tnav-count">0/25</span>
+            </button>
+            <button type="button" class="sp-tnav-btn" id="sp-tnav-extras">
+              <span aria-hidden="true">✦</span><span id="sp-tnav-extras-lbl">Extras</span>
+            </button>
+          </nav>
+          <button type="button" class="sp-topbar-prog" id="sp-topbar-prog" aria-label="Progresso do Passaporte">
+            <span class="sp-tp-meta">★ <strong id="sp-tp-count">0/25</strong></span>
+            <span class="sp-tp-track"><i id="sp-tp-fill" style="width:0%"></i></span>
+          </button>
+        </div>
         <div class="sp-top-actions">
+          <span class="sp-top-divider" aria-hidden="true"></span>
           <button type="button" class="sp-icon-pill" id="sp-mute-btn" aria-label="Som">🔊</button>
           <div class="sp-lang-wrap" id="sp-lang-wrap">
             <button type="button" class="sp-icon-pill" id="sp-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma">
@@ -328,6 +350,18 @@ ecs.registerComponent({
     const statusLabelEl = $<HTMLSpanElement>('sp-status-label')
     const extrasBtn = $<HTMLButtonElement>('sp-extras-btn')
     const extrasLblEl = $<HTMLSpanElement>('sp-extras-lbl')
+    const tnavMapBtn = $<HTMLButtonElement>('sp-tnav-map')
+    const tnavMapLblEl = $<HTMLSpanElement>('sp-tnav-map-lbl')
+    const tnavScanBtn = $<HTMLButtonElement>('sp-tnav-scan')
+    const tnavScanLblEl = $<HTMLSpanElement>('sp-tnav-scan-lbl')
+    const tnavPassBtn = $<HTMLButtonElement>('sp-tnav-pass')
+    const tnavPassLblEl = $<HTMLSpanElement>('sp-tnav-pass-lbl')
+    const tnavCountEl = $<HTMLSpanElement>('sp-tnav-count')
+    const tnavExtrasBtn = $<HTMLButtonElement>('sp-tnav-extras')
+    const tnavExtrasLblEl = $<HTMLSpanElement>('sp-tnav-extras-lbl')
+    const topbarProgBtn = $<HTMLButtonElement>('sp-topbar-prog')
+    const tpCountEl = $<HTMLElement>('sp-tp-count')
+    const tpFillEl = $<HTMLElement>('sp-tp-fill')
     const muteBtn = $<HTMLButtonElement>('sp-mute-btn')
     const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
     const passportLblEl = $<HTMLSpanElement>('sp-passport-lbl')
@@ -510,12 +544,22 @@ ecs.registerComponent({
       const t = UI_COPY[locale]
       const passport = loadPassport()
       const total = catalog?.legends.length || 25
+      const foundCount = passport.discovered.length
+      const pct = Math.min(100, Math.round((foundCount / Math.max(1, total)) * 100))
+      const passLbl = locale === 'pt' ? 'Passaporte' : locale === 'es' ? 'Pasaporte' : 'Passport'
       brandTagEl.textContent = juniorMode ? `🦁 ${t.brandTag}` : t.brandTag
       syncSoundButton()
       syncLangMenu()
-      passportCountEl.textContent = `${passport.discovered.length}/${total}`
-      passportLblEl.textContent = locale === 'pt' ? 'Passaporte' : locale === 'es' ? 'Pasaporte' : 'Passport'
+      passportCountEl.textContent = `${foundCount}/${total}`
+      passportLblEl.textContent = passLbl
       extrasLblEl.textContent = 'Extras'
+      tnavMapLblEl.textContent = t.mapBtn
+      tnavScanLblEl.textContent = t.scanBtn
+      tnavPassLblEl.textContent = passLbl
+      tnavCountEl.textContent = `${foundCount}/${total}`
+      tnavExtrasLblEl.textContent = 'Extras'
+      tpCountEl.textContent = `${foundCount}/${total}`
+      tpFillEl.style.width = `${pct}%`
       ctabStoryBtn.textContent = locale === 'pt' ? 'História' : locale === 'es' ? 'Historia' : 'Story'
       ctabStatsBtn.textContent = locale === 'pt' ? 'Números' : locale === 'es' ? 'Cifras' : 'Stats'
       ctabExtrasBtn.textContent = 'Extras'
@@ -1738,6 +1782,11 @@ ecs.registerComponent({
     mapDockBtn.addEventListener('click', () => { playTap(); openMapModal() })
     scanDockBtn.addEventListener('click', () => { playTap(); openScannerModal() })
     passportBtn.addEventListener('click', () => { playTap(); openPassportModal() })
+    tnavMapBtn.addEventListener('click', () => { playTap(); openMapModal() })
+    tnavScanBtn.addEventListener('click', () => { playTap(); openScannerModal() })
+    tnavPassBtn.addEventListener('click', () => { playTap(); openPassportModal() })
+    tnavExtrasBtn.addEventListener('click', () => { playTap(); openExtrasModal() })
+    topbarProgBtn.addEventListener('click', () => { playTap(); openPassportModal() })
     infoBtn.addEventListener('click', () => { playTap(); openInfoModal() })
     photoBtn.addEventListener('click', handleCapturePhoto)
     quizBtn.addEventListener('click', openQuizModal)
