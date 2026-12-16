@@ -131,7 +131,26 @@ ecs.registerComponent({
           <button type="button" class="sp-icon-pill" id="sp-passport-btn" aria-label="Passaporte">
             <span>★</span><span id="sp-passport-count">0/25</span>
           </button>
-          <button type="button" class="sp-icon-pill" id="sp-lang-btn" aria-label="Idioma">PT</button>
+          <div class="sp-lang-wrap" id="sp-lang-wrap">
+            <button type="button" class="sp-icon-pill" id="sp-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Idioma">
+              <span id="sp-lang-label">PT</span>
+              <span class="sp-lang-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="sp-lang-menu hidden" id="sp-lang-menu" role="listbox" aria-label="Idioma">
+              <button type="button" class="sp-lang-option" role="option" data-lang="pt">
+                <span class="sp-lang-code"><span class="sp-lang-tag">PT</span>Português</span>
+                <span class="sp-lang-check hidden">✓</span>
+              </button>
+              <button type="button" class="sp-lang-option" role="option" data-lang="en">
+                <span class="sp-lang-code"><span class="sp-lang-tag">EN</span>English</span>
+                <span class="sp-lang-check hidden">✓</span>
+              </button>
+              <button type="button" class="sp-lang-option" role="option" data-lang="es">
+                <span class="sp-lang-code"><span class="sp-lang-tag">ES</span>Español</span>
+                <span class="sp-lang-check hidden">✓</span>
+              </button>
+            </div>
+          </div>
           <button type="button" class="sp-icon-pill" id="sp-photo-top-btn" aria-label="Foto">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
@@ -223,6 +242,7 @@ ecs.registerComponent({
             <div class="sp-dots" id="sp-dots"></div>
             <button type="button" class="sp-nav-btn" id="sp-next-btn"></button>
           </div>
+          <p class="sp-inline-credit" id="sp-inline-credit"></p>
         </div>
       </section>
 
@@ -239,7 +259,11 @@ ecs.registerComponent({
     const mapTopLabelEl = $<HTMLSpanElement>('sp-map-top-label')
     const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
     const passportCountEl = $<HTMLSpanElement>('sp-passport-count')
+    const langWrapEl = $<HTMLDivElement>('sp-lang-wrap')
     const langBtn = $<HTMLButtonElement>('sp-lang-btn')
+    const langLabelEl = $<HTMLSpanElement>('sp-lang-label')
+    const langMenuEl = $<HTMLDivElement>('sp-lang-menu')
+    const langOptions = uiRoot.querySelectorAll<HTMLButtonElement>('.sp-lang-option')
     const photoTopBtn = $<HTMLButtonElement>('sp-photo-top-btn')
     const infoBtn = $<HTMLButtonElement>('sp-info-btn')
     const switcherEl = $<HTMLElement>('sp-switcher')
@@ -280,6 +304,7 @@ ecs.registerComponent({
     const prevBtn = $<HTMLButtonElement>('sp-prev-btn')
     const nextBtn = $<HTMLButtonElement>('sp-next-btn')
     const dotsEl = $<HTMLDivElement>('sp-dots')
+    const inlineCreditEl = $<HTMLParagraphElement>('sp-inline-credit')
     const modalRootEl = $<HTMLDivElement>('sp-modal-root')
     const confettiLayerEl = $<HTMLDivElement>('sp-confetti-layer')
     const toastEl = $<HTMLDivElement>('sp-toast')
@@ -327,12 +352,28 @@ ecs.registerComponent({
       }
     }
 
+    const syncLangMenu = () => {
+      langLabelEl.textContent = locale.toUpperCase()
+      langOptions.forEach((opt) => {
+        const isCurrent = opt.dataset.lang === locale
+        opt.classList.toggle('active', isCurrent)
+        opt.setAttribute('aria-selected', isCurrent ? 'true' : 'false')
+        opt.querySelector('.sp-lang-check')?.classList.toggle('hidden', !isCurrent)
+      })
+    }
+
+    const setLangMenuOpen = (open: boolean) => {
+      langWrapEl.classList.toggle('is-open', open)
+      langMenuEl.classList.toggle('hidden', !open)
+      langBtn.setAttribute('aria-expanded', open ? 'true' : 'false')
+    }
+
     const updateTopChrome = () => {
       const t = UI_COPY[locale]
       const passport = loadPassport()
       const total = catalog?.legends.length || 25
       brandTagEl.textContent = t.brandTag
-      langBtn.textContent = locale.toUpperCase()
+      syncLangMenu()
       mapTopLabelEl.textContent = t.mapBtn
       passportCountEl.textContent = `${passport.discovered.length}/${total}`
       scanTitleEl.textContent = t.scanHintTitle
@@ -574,6 +615,7 @@ ecs.registerComponent({
     const stopVoiceUi = () => {
       voice.stop()
       pedestal.setVoiceActive(false)
+      cardEl.classList.remove('is-speaking')
       voiceBtn.classList.remove('playing')
       voiceIconEl.textContent = '▶'
       voiceLabelEl.textContent = UI_COPY[locale].listenLegend
@@ -650,6 +692,11 @@ ecs.registerComponent({
         .slice(0, dotLimit)
         .map(l => `<span class="sp-dot${l.id === legend.id ? ' active' : ''}"></span>`)
         .join('')
+
+      const creditLink = legend.photoLicenseUrl
+        ? ` · <a href="${escapeHtml(legend.photoLicenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.sourceWord)}</a>`
+        : ''
+      inlineCreditEl.innerHTML = `${escapeHtml(legend.photoCredit)}${creditLink}`
 
       cardEl.classList.toggle('is-minimized', isMinimized)
       cardEl.classList.remove('hidden')
@@ -784,6 +831,9 @@ ecs.registerComponent({
               ⌕ ${escapeHtml(t.scanOcrBtn)}
             </button>
             <input type="text" class="sp-scan-input" id="sp-scan-input" placeholder="${escapeHtml(t.scanInputPlaceholder)}" autocomplete="off" />
+            <div class="sp-quick-chips">
+              ${t.scanQuickTags.map(tag => `<button type="button" class="sp-quick-chip" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}
+            </div>
             <div class="sp-scan-status hidden" id="sp-scan-status"></div>
             <div class="sp-scan-results" id="sp-scan-results"></div>
           </div>
@@ -829,6 +879,19 @@ ecs.registerComponent({
       }
 
       inputEl.addEventListener('input', () => revealMatches(inputEl.value, 'typed'))
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const first = resultsEl.querySelector<HTMLButtonElement>('.sp-scan-match')
+          first?.click()
+        }
+      })
+
+      modalRootEl.querySelectorAll<HTMLButtonElement>('.sp-quick-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          inputEl.value = chip.dataset.tag || ''
+          revealMatches(inputEl.value, 'typed')
+        })
+      })
 
       ocrBtn.addEventListener('click', async () => {
         statusEl.classList.remove('hidden')
@@ -1208,6 +1271,7 @@ ecs.registerComponent({
         return
       }
       pedestal.setVoiceActive(true)
+      cardEl.classList.add('is-speaking')
       voiceBtn.classList.add('playing')
       voiceIconEl.textContent = '■'
       voiceLabelEl.textContent = t.stopListening
@@ -1226,6 +1290,7 @@ ecs.registerComponent({
         },
         onEnd: (completed) => {
           pedestal.setVoiceActive(false)
+          cardEl.classList.remove('is-speaking')
           voiceBtn.classList.remove('playing')
           voiceIconEl.textContent = '▶'
           voiceLabelEl.textContent = UI_COPY[locale].listenLegend
@@ -1235,9 +1300,10 @@ ecs.registerComponent({
       })
     })
 
-    langBtn.addEventListener('click', () => {
-      const order: Locale[] = ['pt', 'en', 'es']
-      locale = order[(order.indexOf(locale) + 1) % order.length]
+    const selectLocale = (nextLocale: Locale) => {
+      setLangMenuOpen(false)
+      if (nextLocale === locale) return
+      locale = nextLocale
       saveLocale(locale)
       analytics.track('language_changed', currentLegendId, locale)
       if (voice.isPlaying()) stopVoiceUi()
@@ -1251,7 +1317,68 @@ ecs.registerComponent({
       if (activeModal === 'passport') openPassportModal()
       if (activeModal === 'map') openMapModal()
       if (activeModal === 'info') openInfoModal()
+    }
+
+    langBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const isClosed = langMenuEl.classList.contains('hidden')
+      setLangMenuOpen(isClosed)
     })
+
+    langOptions.forEach((opt) => {
+      opt.addEventListener('click', (e) => {
+        e.stopPropagation()
+        const chosen = opt.dataset.lang as Locale
+        if (chosen === 'pt' || chosen === 'en' || chosen === 'es') {
+          selectLocale(chosen)
+        }
+      })
+    })
+
+    const onDocClickCloseLang = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      if (!target?.closest('#sp-lang-wrap')) {
+        setLangMenuOpen(false)
+      }
+    }
+    document.addEventListener('click', onDocClickCloseLang)
+
+    // Swipe left/right on card header to cycle discovered legends
+    let swipeStartX = 0
+    let swipeActive = false
+    const onCardTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      swipeStartX = e.touches[0].clientX
+      swipeActive = true
+    }
+    const onCardTouchEnd = (e: TouchEvent) => {
+      if (!swipeActive || e.changedTouches.length !== 1) return
+      swipeActive = false
+      const dx = e.changedTouches[0].clientX - swipeStartX
+      if (Math.abs(dx) >= 64) {
+        stepLegend(dx < 0 ? 1 : -1)
+      }
+    }
+    const cardHeaderEl = cardEl.querySelector('.sp-card-header') as HTMLElement | null
+    cardHeaderEl?.addEventListener('touchstart', onCardTouchStart, { passive: true })
+    cardHeaderEl?.addEventListener('touchend', onCardTouchEnd, { passive: true })
+
+    // Keyboard shortcuts (Escape, ArrowLeft/Right, M for Map, S for Scan)
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
+      if (e.key === 'Escape') {
+        if (!langMenuEl.classList.contains('hidden')) setLangMenuOpen(false)
+        else if (activeModal !== 'none') closeModal()
+        return
+      }
+      if (typing || activeModal !== 'none') return
+      if (e.key === 'ArrowRight') stepLegend(1)
+      else if (e.key === 'ArrowLeft') stepLegend(-1)
+      else if (e.key.toLowerCase() === 'm') openMapModal()
+      else if (e.key.toLowerCase() === 's') openScannerModal()
+    }
+    window.addEventListener('keydown', onKeyDown)
 
     const onPointerDown = (e: PointerEvent) => {
       if (anchorMode !== 'preview-3d') return
@@ -1409,6 +1536,10 @@ ecs.registerComponent({
         window.removeEventListener('pointermove', onPointerMove)
         window.removeEventListener('pointerup', onPointerUp)
         window.removeEventListener('pointercancel', onPointerUp)
+        document.removeEventListener('click', onDocClickCloseLang)
+        window.removeEventListener('keydown', onKeyDown)
+        cardHeaderEl?.removeEventListener('touchstart', onCardTouchStart)
+        cardHeaderEl?.removeEventListener('touchend', onCardTouchEnd)
         document.removeEventListener('visibilitychange', onVisibilityChange)
         window.removeEventListener('beforeunload', onBeforeUnload)
         world.events.removeListener(world.events.globalId, 'realityready', onRealityReady)

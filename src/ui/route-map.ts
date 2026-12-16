@@ -194,10 +194,37 @@ export function renderRouteMapModal(opts: RouteMapOptions): void {
               <text x="${monizStreet.x - 6}" y="${monizStreet.y - 16}" text-anchor="middle" fill="rgba(209,250,229,0.55)" font-size="6.8" font-weight="600">Rua Moniz Pereira</text>
               <text x="${roundabout.x}" y="${roundabout.y + 20}" text-anchor="middle" fill="rgba(249,232,162,0.72)" font-size="6.5" font-weight="700">Rotunda Leão</text>
               <text x="${camposPeyroteo.x}" y="${camposPeyroteo.y - 15}" text-anchor="middle" fill="rgba(167,243,208,0.6)" font-size="6.5" font-weight="600">Passeio da Fama</text>
+              <!-- Compass North indicator -->
+              <g transform="translate(${SVG_W - 26}, 26)" opacity="0.82">
+                <circle r="13" fill="rgba(5,24,16,0.75)" stroke="rgba(230,194,90,0.45)" stroke-width="1" />
+                <path d="M 0 -8 L 3 2 L 0 0 L -3 2 Z" fill="#E6C25A" />
+                <text y="9.5" text-anchor="middle" fill="#dcfce7" font-size="6.5" font-weight="800">N</text>
+              </g>
               ${pinsSvg}
               ${userDotSvg}
             </svg>
           </div>
+          <div class="sp-map-legend" aria-hidden="true">
+            <span><i class="is-locked">?</i>${escapeHtml(t.mapLegendLocked)}</span>
+            <span><i class="is-found">✓</i>${escapeHtml(t.mapLegendFound)}</span>
+            <span><i class="is-quiz">★</i>${escapeHtml(t.mapLegendQuiz)}</span>
+          </div>
+          ${(() => {
+            const locked = legends.filter(l => !passport.discovered.includes(l.id))
+            if (!locked.length) return ''
+            const nextStop = userCoords
+              ? [...locked].sort((a, b) => distanceMeters(userCoords, a.coords) - distanceMeters(userCoords, b.coords))[0]
+              : locked[0]
+            if (!nextStop || nextStop.id === selectedId) return ''
+            const d = userCoords ? Math.round(distanceMeters(userCoords, nextStop.coords)) : null
+            const label = d !== null ? `${pickText(nextStop.locationZone, locale)} (${d < 1000 ? `${d} m` : `${(d / 1000).toFixed(1)} km`})` : pickText(nextStop.locationZone, locale)
+            return `
+              <div class="sp-next-stop">
+                <span><strong>${escapeHtml(t.mapNextStopLabel)}:</strong> ${escapeHtml(label)}</span>
+                <button type="button" id="sp-map-focus-next" data-target="${escapeHtml(nextStop.id)}">${escapeHtml(t.mapFocusBtn)}</button>
+              </div>
+            `
+          })()}
           ${detailHtml}
           <p class="sp-map-note">${escapeHtml(t.mapApproxNote)}</p>
         </div>
@@ -232,6 +259,13 @@ export function renderRouteMapModal(opts: RouteMapOptions): void {
     })
     container.querySelector('#sp-map-scan')?.addEventListener('click', () => {
       opts.onRequestScan(selected || undefined)
+    })
+    container.querySelector<HTMLButtonElement>('#sp-map-focus-next')?.addEventListener('click', (e) => {
+      const targetId = (e.currentTarget as HTMLButtonElement).dataset.target
+      if (targetId) {
+        selectedId = targetId
+        render()
+      }
     })
   }
 

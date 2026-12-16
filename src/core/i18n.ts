@@ -53,6 +53,11 @@ export interface UiStrings {
   mapScanThis: string
   mapDemoUnlock: string
   mapHintLabel: string
+  mapLegendLocked: string
+  mapLegendFound: string
+  mapLegendQuiz: string
+  mapNextStopLabel: string
+  mapFocusBtn: string
   scanBtn: string
   scanTitle: string
   scanSubtitle: string
@@ -64,6 +69,8 @@ export interface UiStrings {
   scanInputPlaceholder: string
   scanNoResults: string
   scanUnlockAction: string
+  scanQuickTags: string[]
+  sourceWord: string
   infoTitle: string
   infoCreditsLabel: string
   infoCmsLabel: string
@@ -142,6 +149,11 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     mapScanThis: 'Identificar Placa',
     mapDemoUnlock: 'Desbloquear (demo)',
     mapHintLabel: 'Pista',
+    mapLegendLocked: 'Por descobrir',
+    mapLegendFound: 'Descoberta',
+    mapLegendQuiz: 'Quiz completo',
+    mapNextStopLabel: 'Próxima paragem sugerida',
+    mapFocusBtn: 'Ver pista',
     scanBtn: 'Scan',
     scanTitle: 'Identificar Placa',
     scanSubtitle: 'Lê o texto gravado via câmara (OCR) ou escreve uma palavra da placa',
@@ -153,6 +165,8 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     scanInputPlaceholder: 'Ex.: Peyroteo, Porta 1, 1984, Hóquei, Rotunda…',
     scanNoResults: 'Nenhuma placa corresponde. Tenta outra palavra ou pista no Mapa.',
     scanUnlockAction: 'Revelar Lenda',
+    scanQuickTags: ['Porta 1', 'Porta 3', 'Porta 7', 'Cinco Violinos', 'Hóquei', 'Rotunda'],
+    sourceWord: 'fonte',
     infoTitle: 'Sobre & Estatísticas',
     infoCreditsLabel: 'Créditos Fotográficos',
     infoCmsLabel: 'Fonte de Conteúdos (CMS)',
@@ -229,6 +243,11 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     mapScanThis: 'Scan Plaque',
     mapDemoUnlock: 'Unlock (demo)',
     mapHintLabel: 'Clue',
+    mapLegendLocked: 'Locked',
+    mapLegendFound: 'Discovered',
+    mapLegendQuiz: 'Quiz solved',
+    mapNextStopLabel: 'Suggested next stop',
+    mapFocusBtn: 'View clue',
     scanBtn: 'Scan',
     scanTitle: 'Identify Plaque',
     scanSubtitle: 'Read engraved text via camera (OCR) or type any keyword on the plaque',
@@ -240,6 +259,8 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     scanInputPlaceholder: 'e.g. Peyroteo, Gate 1, 1984, Hockey, Lion…',
     scanNoResults: 'No matching plaque. Try another word or check the Map clue.',
     scanUnlockAction: 'Reveal Legend',
+    scanQuickTags: ['Porta 1', 'Porta 3', 'Porta 7', 'Cinco Violinos', 'Hóquei', 'Rotunda'],
+    sourceWord: 'source',
     infoTitle: 'About & Analytics',
     infoCreditsLabel: 'Photo Credits',
     infoCmsLabel: 'Content Source (CMS)',
@@ -316,6 +337,11 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     mapScanThis: 'Identificar Placa',
     mapDemoUnlock: 'Desbloquear (demo)',
     mapHintLabel: 'Pista',
+    mapLegendLocked: 'Oculta',
+    mapLegendFound: 'Descubierta',
+    mapLegendQuiz: 'Quiz resuelto',
+    mapNextStopLabel: 'Siguiente parada sugerida',
+    mapFocusBtn: 'Ver pista',
     scanBtn: 'Scan',
     scanTitle: 'Identificar Placa',
     scanSubtitle: 'Lee el texto grabado por cámara (OCR) o escribe una palabra de la placa',
@@ -327,6 +353,8 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     scanInputPlaceholder: 'Ej.: Peyroteo, Puerta 1, 1984, Hockey, León…',
     scanNoResults: 'Sin coincidencias. Prueba otra palabra o consulta el Mapa.',
     scanUnlockAction: 'Revelar Leyenda',
+    scanQuickTags: ['Porta 1', 'Porta 3', 'Porta 7', 'Cinco Violinos', 'Hóquei', 'Rotunda'],
+    sourceWord: 'fuente',
     infoTitle: 'Acerca y Analítica',
     infoCreditsLabel: 'Créditos Fotográficos',
     infoCmsLabel: 'Fuente de Contenidos (CMS)',

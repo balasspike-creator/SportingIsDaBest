@@ -1308,6 +1308,203 @@ body.sp-preview-mode {
   color: var(--sp-muted);
 }
 
+/* Language dropdown popover */
+#sporting-plaque-ui .sp-lang-wrap {
+  position: relative;
+}
+
+#sporting-plaque-ui .sp-lang-caret {
+  font-size: 9px;
+  opacity: 0.78;
+  transition: transform 0.18s ease;
+}
+
+#sporting-plaque-ui .sp-lang-wrap.is-open .sp-lang-caret {
+  transform: rotate(180deg);
+}
+
+#sporting-plaque-ui .sp-lang-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  min-width: 148px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(5, 24, 16, 0.96);
+  border: 1px solid var(--sp-border-gold);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  z-index: 50;
+  display: grid;
+  gap: 3px;
+  animation: sp-menu-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#sporting-plaque-ui .sp-lang-option {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #e2f2ea;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+#sporting-plaque-ui .sp-lang-option:hover,
+#sporting-plaque-ui .sp-lang-option:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+#sporting-plaque-ui .sp-lang-option.active {
+  background: rgba(0, 168, 89, 0.28);
+  color: #ffffff;
+}
+
+#sporting-plaque-ui .sp-lang-option .sp-lang-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#sporting-plaque-ui .sp-lang-option .sp-lang-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--sp-gold);
+}
+
+#sporting-plaque-ui .sp-lang-check {
+  color: var(--sp-green-glow);
+  font-size: 12px;
+}
+
+@keyframes sp-menu-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Active voice glow on legend card */
+#sporting-plaque-ui .sp-card.is-speaking {
+  border-color: rgba(230, 194, 90, 0.72);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.56), 0 0 28px rgba(0, 168, 89, 0.34);
+}
+
+/* Inline subtle photo credit on card */
+#sporting-plaque-ui .sp-inline-credit {
+  margin: 7px 0 0;
+  font-size: 10px;
+  line-height: 1.3;
+  color: rgba(183, 215, 199, 0.68);
+  text-align: center;
+}
+
+#sporting-plaque-ui .sp-inline-credit a {
+  color: rgba(134, 239, 172, 0.85);
+  text-decoration: none;
+}
+
+/* Map legend & next-stop suggestion */
+#sporting-plaque-ui .sp-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sp-muted);
+}
+
+#sporting-plaque-ui .sp-map-legend i {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+#sporting-plaque-ui .sp-map-legend i.is-locked {
+  background: #0b2d1f;
+  border: 1px solid rgba(230, 194, 90, 0.75);
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-map-legend i.is-found {
+  background: #00A859;
+  border: 1px solid #86efac;
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-map-legend i.is-quiz {
+  background: #E6C25A;
+  color: #041910;
+}
+
+#sporting-plaque-ui .sp-next-stop {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(0, 168, 89, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #dcfce7;
+}
+
+#sporting-plaque-ui .sp-next-stop button {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: var(--sp-green);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Scanner quick zone chips */
+#sporting-plaque-ui .sp-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+#sporting-plaque-ui .sp-quick-chip {
+  border: 1px solid rgba(230, 194, 90, 0.32);
+  background: rgba(230, 194, 90, 0.08);
+  color: #f6e7ad;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-quick-chip:active {
+  transform: scale(0.95);
+}
+
+/* Active legend card */
 #sporting-plaque-ui .sp-scan-match em {
   font-style: normal;
   font-size: 11px;

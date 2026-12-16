@@ -66,6 +66,18 @@ export function createVoiceController(): VoiceController {
   let captionTimer: number | null = null
   let activeCallbacks: VoiceCallbacks | null = null
 
+  // Pre-warm speech voices early (Chrome/Safari often return [] on the first call)
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.getVoices()
+      window.speechSynthesis.onvoiceschanged = () => {
+        try { window.speechSynthesis.getVoices() } catch { /* ignore */ }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   const clearTimers = () => {
     if (captionTimer !== null) {
       window.clearInterval(captionTimer)
