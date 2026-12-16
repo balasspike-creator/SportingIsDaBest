@@ -49,30 +49,37 @@ async function grabSourceFrame(world: any, isArCameraActive: boolean): Promise<H
   return canvas
 }
 
-function drawCrest(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+let crestPromise: Promise<HTMLImageElement | null> | null = null
+function loadSportingCrest(): Promise<HTMLImageElement | null> {
+  if (!crestPromise) {
+    crestPromise = new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => resolve(null)
+      img.src = './assets/sporting-crest.svg'
+    })
+  }
+  return crestPromise
+}
+
+async function drawCrest(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): Promise<void> {
+  const crest = await loadSportingCrest()
   ctx.save()
-  ctx.translate(x, y)
-  const s = size / 64
-  ctx.scale(s, s)
   ctx.beginPath()
-  ctx.moveTo(32, 4)
-  ctx.lineTo(10, 12.5)
-  ctx.lineTo(10, 29.7)
-  ctx.bezierCurveTo(10, 45.9, 19.4, 55, 32, 59.5)
-  ctx.bezierCurveTo(44.6, 55, 54, 45.9, 54, 29.7)
-  ctx.lineTo(54, 12.5)
-  ctx.closePath()
-  ctx.fillStyle = '#008057'
+  ctx.arc(x + size / 2, y + size / 2, size / 2 + 2, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'
   ctx.fill()
-  ctx.lineWidth = 2.6
+  ctx.lineWidth = 2.5
   ctx.strokeStyle = '#E6C25A'
   ctx.stroke()
 
-  ctx.fillStyle = 'rgba(255,255,255,0.92)'
-  ctx.fillRect(16, 21, 32, 4.5)
-  ctx.fillRect(16, 30, 32, 4.5)
-  ctx.fillStyle = 'rgba(230,194,90,0.92)'
-  ctx.fillRect(20, 39, 24, 3.5)
+  if (crest) {
+    const ratio = crest.naturalWidth / Math.max(1, crest.naturalHeight)
+    const maxDim = size * 0.78
+    const drawW = ratio >= 1 ? maxDim : maxDim * ratio
+    const drawH = ratio >= 1 ? maxDim / ratio : maxDim
+    ctx.drawImage(crest, x + (size - drawW) / 2, y + (size - drawH) / 2, drawW, drawH)
+  }
   ctx.restore()
 }
 
@@ -155,8 +162,8 @@ export async function captureCommemorativePhoto(
   ctx.moveTo(outW - m - l, outH - m); ctx.lineTo(outW - m, outH - m); ctx.lineTo(outW - m, outH - m - l)
   ctx.stroke()
 
-  // Top-left Sporting AR badge
-  drawCrest(ctx, 56, 54, 58)
+  // Top-left official 2026 Sporting CP crest badge
+  await drawCrest(ctx, 56, 54, 62)
   ctx.fillStyle = '#ffffff'
   ctx.font = '800 28px system-ui, -apple-system, sans-serif'
   ctx.textAlign = 'left'

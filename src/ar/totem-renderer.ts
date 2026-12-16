@@ -168,7 +168,8 @@ function drawCutoutStandee(
 function drawArchivalMonolith(
   img: HTMLImageElement | null,
   legend: LegendData,
-  locale: Locale
+  locale: Locale,
+  crestImg: HTMLImageElement | null = null
 ): TotemRenderResult {
   const W = 768
   const H = 1088
@@ -234,63 +235,67 @@ function drawArchivalMonolith(
     ctx.fillStyle = vig
     ctx.fillRect(frameX, frameY, frameW, photoH)
   } else {
-    // Regal Sporting CP Museum monogram monolith when no licensed photo is present yet
+    // Regal Sporting CP Museum monogram monolith with the 2026 club crest
     const cx = W / 2
-    const cy = frameY + 355
+    const cy = frameY + 340
 
-    const emblemGlow = ctx.createRadialGradient(cx, cy, 24, cx, cy, 240)
-    emblemGlow.addColorStop(0, `${legend.accentColor}48`)
-    emblemGlow.addColorStop(0.55, 'rgba(0, 128, 87, 0.2)')
+    const emblemGlow = ctx.createRadialGradient(cx, cy, 24, cx, cy, 245)
+    emblemGlow.addColorStop(0, `${legend.accentColor}50`)
+    emblemGlow.addColorStop(0.55, 'rgba(0, 128, 87, 0.22)')
     emblemGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = emblemGlow
     ctx.fillRect(frameX, frameY, frameW, frameH * 0.78)
 
     // Subtle concentric heritage rings
-    ctx.strokeStyle = 'rgba(230, 194, 90, 0.26)'
-    ctx.lineWidth = 2
+    ctx.strokeStyle = 'rgba(230, 194, 90, 0.34)'
+    ctx.lineWidth = 2.5
     ctx.beginPath()
-    ctx.arc(cx, cy, 196, 0, Math.PI * 2)
+    ctx.arc(cx, cy, 198, 0, Math.PI * 2)
     ctx.stroke()
 
-    ctx.strokeStyle = 'rgba(74, 222, 128, 0.22)'
+    ctx.strokeStyle = 'rgba(74, 222, 128, 0.26)'
     ctx.lineWidth = 1.5
     ctx.setLineDash([8, 10])
     ctx.beginPath()
-    ctx.arc(cx, cy, 226, 0, Math.PI * 2)
+    ctx.arc(cx, cy, 228, 0, Math.PI * 2)
     ctx.stroke()
     ctx.setLineDash([])
 
-    // Shield silhouette
-    ctx.save()
-    ctx.translate(cx - 128, cy - 148)
-    ctx.scale(4, 4)
+    // Ivory medallion showcasing the 2026 Sporting CP crest cleanly
     ctx.beginPath()
-    ctx.moveTo(32, 4)
-    ctx.lineTo(10, 12.5)
-    ctx.lineTo(10, 29.7)
-    ctx.bezierCurveTo(10, 45.9, 19.4, 55, 32, 59.5)
-    ctx.bezierCurveTo(44.6, 55, 54, 45.9, 54, 29.7)
-    ctx.lineTo(54, 12.5)
-    ctx.closePath()
-    ctx.fillStyle = '#073522'
+    ctx.arc(cx, cy, 152, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)'
     ctx.fill()
-    ctx.lineWidth = 1.5
+    ctx.lineWidth = 5
     ctx.strokeStyle = '#E6C25A'
     ctx.stroke()
-    ctx.restore()
 
-    // Legend initials inside shield
+    if (crestImg) {
+      const ratio = crestImg.naturalWidth / Math.max(1, crestImg.naturalHeight)
+      const maxDim = 236
+      const dw = ratio >= 1 ? maxDim : maxDim * ratio
+      const dh = ratio >= 1 ? maxDim / ratio : maxDim
+      ctx.drawImage(crestImg, cx - dw / 2, cy - dh / 2, dw, dh)
+    }
+
+    // Legend initials pill beneath the crest
     const parts = legend.name.split(/\s+/).filter(Boolean)
     const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : legend.name.slice(0, 2)
+    ctx.fillStyle = 'rgba(4, 20, 13, 0.85)'
+    drawRoundedRect(ctx, cx - 56, cy + 178, 112, 46, 23)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(230, 194, 90, 0.65)'
+    ctx.lineWidth = 2
+    ctx.stroke()
     ctx.fillStyle = '#f9e8a2'
-    ctx.font = '800 88px system-ui, -apple-system, sans-serif'
+    ctx.font = '800 24px system-ui, -apple-system, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(initials.toUpperCase(), cx, cy + 4)
+    ctx.fillText(initials.toUpperCase(), cx, cy + 202)
 
-    ctx.fillStyle = 'rgba(134, 239, 172, 0.9)'
+    ctx.fillStyle = 'rgba(134, 239, 172, 0.92)'
     ctx.font = '700 22px system-ui, -apple-system, sans-serif'
-    ctx.fillText(pickText(legend.discipline, locale).toUpperCase(), cx, cy + 258, frameW - 90)
+    ctx.fillText(pickText(legend.discipline, locale).toUpperCase(), cx, cy + 266, frameW - 90)
   }
 
   // Subtle holographic scanlines
@@ -406,7 +411,8 @@ export async function renderLegendTotem(
 ): Promise<TotemRenderResult> {
   const url = overrideUrl ?? legend.imageUrl
   if (!url || legend.portraitMode === 'monogram') {
-    return drawArchivalMonolith(null, legend, locale)
+    const crestImg = await loadImage('./assets/sporting-crest.svg').catch(() => null)
+    return drawArchivalMonolith(null, legend, locale, crestImg)
   }
 
   let img: HTMLImageElement | null = null
@@ -420,5 +426,6 @@ export async function renderLegendTotem(
     return drawCutoutStandee(img, legend)
   }
 
-  return drawArchivalMonolith(img, legend, locale)
+  const crestImg = img ? null : await loadImage('./assets/sporting-crest.svg').catch(() => null)
+  return drawArchivalMonolith(img, legend, locale, crestImg)
 }

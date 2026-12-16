@@ -13,7 +13,7 @@
   <meta property="og:title" content="Museu Sporting AR · Lendas de Alvalade" />
   <meta property="og:description" content="Aponta a câmara para as placas junto ao Estádio José Alvalade e Pavilhão João Rocha e revive a história das lendas em Realidade Aumentada." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 3L8 12v18c0 17 10.2 26.6 24 31 13.8-4.4 24-14 24-31V12L32 3z' fill='%23008057' stroke='%23E6C25A' stroke-width='3'/%3E%3Crect x='14' y='21' width='36' height='5' fill='%23FFFFFF' opacity='.92'/%3E%3Crect x='14' y='31' width='36' height='5' fill='%23FFFFFF' opacity='.92'/%3E%3Crect x='16' y='41' width='32' height='4' fill='%23E6C25A' opacity='.9'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="./assets/sporting-crest.svg" />
   <style>
     html,
     body {
@@ -50,10 +50,20 @@
 
     #sp-boot-splash .sp-crest-ring {
       position: relative;
-      width: 78px;
-      height: 78px;
+      width: 86px;
+      height: 86px;
       display: grid;
       place-items: center;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 10px 34px rgba(0, 168, 89, 0.35);
+    }
+
+    #sp-boot-splash .sp-crest-ring img {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      display: block;
     }
 
     #sp-boot-splash .sp-crest-ring::before {
@@ -95,12 +105,7 @@
 <body>
   <div id="sp-boot-splash" aria-live="polite">
     <div class="sp-crest-ring">
-      <svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <path d="M32 4L10 12.5v17.2c0 16.2 9.4 25.3 22 29.8 12.6-4.5 22-13.6 22-29.8V12.5L32 4z" fill="#008057" stroke="#E6C25A" stroke-width="2.5" />
-        <rect x="16" y="21" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.92" />
-        <rect x="16" y="30" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.92" />
-        <rect x="20" y="39" width="24" height="3.5" rx="1" fill="#E6C25A" fill-opacity="0.9" />
-      </svg>
+      <img src="./assets/sporting-crest.svg" alt="Sporting Clube de Portugal" />
     </div>
     <div class="sp-boot-title">Museu Sporting AR</div>
     <div class="sp-boot-sub">A preparar o passeio das lendas…</div>

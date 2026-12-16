@@ -13,14 +13,7 @@ import { renderRouteMapModal } from './ui/route-map'
 import { UI_STYLES } from './ui/styles'
 import type { AnchorMode, LegendCoords, LegendData, LegendsCatalog, Locale, XRImageTargetPose } from './types'
 
-const SHIELD_SVG = `
-<svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-  <path d="M32 4L10 12.5v17.2c0 16.2 9.4 25.3 22 29.8 12.6-4.5 22-13.6 22-29.8V12.5L32 4z" fill="#008057" stroke="#E6C25A" stroke-width="3"/>
-  <rect x="16" y="21" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.95"/>
-  <rect x="16" y="30" width="32" height="4.5" rx="1" fill="#ffffff" fill-opacity="0.95"/>
-  <rect x="20" y="39" width="24" height="3.5" rx="1" fill="#E6C25A" fill-opacity="0.95"/>
-</svg>
-`
+const CREST_IMG = `<span class="sp-crest-badge"><img src="./assets/sporting-crest.svg" alt="Sporting CP" /></span>`
 
 function escapeHtml(raw: string): string {
   return raw
@@ -118,7 +111,7 @@ ecs.registerComponent({
     uiRoot.innerHTML = `
       <header class="sp-topbar">
         <div class="sp-brand-pill">
-          ${SHIELD_SVG}
+          ${CREST_IMG}
           <div class="sp-brand-copy">
             <span class="sp-brand-title" id="sp-brand-tag">Museu AR</span>
             <span class="sp-anchor-status"><i class="sp-status-dot is-idle" id="sp-status-dot"></i><span id="sp-status-label">SLAM</span></span>

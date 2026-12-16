@@ -49,13 +49,31 @@ body.sp-preview-mode {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 12px 6px 8px;
+  padding: 5px 12px 5px 6px;
   border-radius: 999px;
-  background: rgba(5, 24, 16, 0.82);
+  background: rgba(5, 24, 16, 0.84);
   border: 1px solid var(--sp-border-gold);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+}
+
+#sporting-plaque-ui .sp-crest-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 1px rgba(230, 194, 90, 0.55);
+}
+
+#sporting-plaque-ui .sp-crest-badge img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
 }
 
 #sporting-plaque-ui .sp-brand-copy {
