@@ -7,9 +7,11 @@ import { createVoiceController } from './core/voice'
 import { renderLegendTotem } from './ar/totem-renderer'
 import { createPedestalController } from './ar/pedestal'
 import { initImageTargetBridge } from './ar/image-targets'
+import { matchLegendsByText, scanFrameWithOcr } from './ar/plaque-matcher'
 import { captureCommemorativePhoto, type CapturedPhoto } from './ui/photo-capture'
+import { renderRouteMapModal } from './ui/route-map'
 import { UI_STYLES } from './ui/styles'
-import type { AnchorMode, LegendData, LegendsCatalog, Locale, XRImageTargetPose } from './types'
+import type { AnchorMode, LegendCoords, LegendData, LegendsCatalog, Locale, XRImageTargetPose } from './types'
 
 const SHIELD_SVG = `
 <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -59,14 +61,8 @@ ecs.registerComponent({
     const config = component.schemaAttribute.get(component.eid)
     const { figureRoot, photoEntity } = config
 
-    const schemaAssetOverrides: Record<string, string> = {
-      'placa-peyroteo': config.imgPeyroteo,
-      'placa-stromp': config.imgStromp,
-      'placa-carlos-lopes': config.imgCarlosLopes,
-    }
-
     const params = new URLSearchParams(window.location.search)
-    const fieldMode = params.get('mode') === 'field'
+    const devMode = params.get('dev') === '1'
     const forcedPreview = params.get('mode') === 'preview'
 
     let locale: Locale = detectInitialLocale()
@@ -87,7 +83,9 @@ ecs.registerComponent({
     let renderToken = 0
     let toastTimer: number | null = null
     let activePhoto: CapturedPhoto | null = null
-    let activeModal: 'none' | 'quiz' | 'passport' | 'photo' | 'info' = 'none'
+    let activeModal: 'none' | 'quiz' | 'passport' | 'map' | 'scan' | 'photo' | 'info' = 'none'
+    let userCoords: LegendCoords | null = null
+    let gpsWatchId: number | null = null
     let elapsedSec = 0
     let lastYawRad = 0
     let previewYawRad = 0
@@ -105,7 +103,6 @@ ecs.registerComponent({
       ecs.Hidden.set(world, figureRoot)
     }
 
-    // Clear previous overlay if simulator reloads
     document.getElementById('sporting-plaque-style')?.remove()
     document.getElementById('sporting-plaque-ui')?.remove()
 
@@ -128,12 +125,15 @@ ecs.registerComponent({
           </div>
         </div>
         <div class="sp-top-actions">
-          <button type="button" class="sp-icon-pill is-gold" id="sp-passport-btn" aria-label="Passaporte">
-            <span>★</span><span id="sp-passport-count">0/3</span>
+          <button type="button" class="sp-icon-pill is-gold" id="sp-map-top-btn" aria-label="Mapa">
+            <span>⌖</span><span id="sp-map-top-label">Mapa</span>
+          </button>
+          <button type="button" class="sp-icon-pill" id="sp-passport-btn" aria-label="Passaporte">
+            <span>★</span><span id="sp-passport-count">0/25</span>
           </button>
           <button type="button" class="sp-icon-pill" id="sp-lang-btn" aria-label="Idioma">PT</button>
           <button type="button" class="sp-icon-pill" id="sp-photo-top-btn" aria-label="Foto">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
               <circle cx="12" cy="13" r="4"/>
             </svg>
@@ -142,7 +142,8 @@ ecs.registerComponent({
         </div>
       </header>
 
-      <nav class="sp-switcher${fieldMode ? ' hidden' : ''}" id="sp-switcher" aria-label="Lendas"></nav>
+      <!-- Hidden by default so player names stay secret until scanned; add ?dev=1 to show -->
+      <nav class="sp-switcher${devMode ? '' : ' hidden'}" id="sp-switcher" aria-label="Lendas"></nav>
 
       <div class="sp-drag-hint hidden" id="sp-drag-hint"></div>
 
@@ -158,10 +159,16 @@ ecs.registerComponent({
         </div>
       </div>
 
-      <button type="button" id="sp-place-btn" class="sp-place-btn">
-        <span aria-hidden="true">✦</span>
-        <span id="sp-place-label"></span>
-      </button>
+      <div class="sp-bottom-dock" id="sp-bottom-dock">
+        <button type="button" id="sp-scan-dock-btn" class="sp-place-btn">
+          <span aria-hidden="true">⌕</span>
+          <span id="sp-scan-dock-label"></span>
+        </button>
+        <button type="button" id="sp-map-dock-btn" class="sp-dock-secondary">
+          <span aria-hidden="true">⌖</span>
+          <span id="sp-map-dock-label"></span>
+        </button>
+      </div>
 
       <div id="sp-subtitle-bar" class="sp-subtitle-bar hidden" role="status" aria-live="polite">
         <div class="sp-subtitle-meta">
@@ -228,6 +235,8 @@ ecs.registerComponent({
     const brandTagEl = $<HTMLSpanElement>('sp-brand-tag')
     const statusDotEl = $<HTMLElement>('sp-status-dot')
     const statusLabelEl = $<HTMLSpanElement>('sp-status-label')
+    const mapTopBtn = $<HTMLButtonElement>('sp-map-top-btn')
+    const mapTopLabelEl = $<HTMLSpanElement>('sp-map-top-label')
     const passportBtn = $<HTMLButtonElement>('sp-passport-btn')
     const passportCountEl = $<HTMLSpanElement>('sp-passport-count')
     const langBtn = $<HTMLButtonElement>('sp-lang-btn')
@@ -238,8 +247,11 @@ ecs.registerComponent({
     const reticleEl = $<HTMLDivElement>('sp-reticle')
     const scanTitleEl = $<HTMLElement>('sp-scan-title')
     const scanSubEl = $<HTMLElement>('sp-scan-sub')
-    const placeBtn = $<HTMLButtonElement>('sp-place-btn')
-    const placeLabelEl = $<HTMLSpanElement>('sp-place-label')
+    const bottomDockEl = $<HTMLDivElement>('sp-bottom-dock')
+    const scanDockBtn = $<HTMLButtonElement>('sp-scan-dock-btn')
+    const scanDockLabelEl = $<HTMLSpanElement>('sp-scan-dock-label')
+    const mapDockBtn = $<HTMLButtonElement>('sp-map-dock-btn')
+    const mapDockLabelEl = $<HTMLSpanElement>('sp-map-dock-label')
     const subtitleBarEl = $<HTMLDivElement>('sp-subtitle-bar')
     const subtitleStatusEl = $<HTMLSpanElement>('sp-subtitle-status')
     const subtitleTextEl = $<HTMLParagraphElement>('sp-subtitle-text')
@@ -285,7 +297,7 @@ ecs.registerComponent({
       toastEl.classList.remove('hidden')
       toastTimer = window.setTimeout(() => {
         toastEl.classList.add('hidden')
-      }, 2600)
+      }, 2800)
     }
 
     const spawnConfetti = () => {
@@ -318,14 +330,16 @@ ecs.registerComponent({
     const updateTopChrome = () => {
       const t = UI_COPY[locale]
       const passport = loadPassport()
-      const total = catalog?.legends.length || 3
+      const total = catalog?.legends.length || 25
       brandTagEl.textContent = t.brandTag
       langBtn.textContent = locale.toUpperCase()
+      mapTopLabelEl.textContent = t.mapBtn
       passportCountEl.textContent = `${passport.discovered.length}/${total}`
       scanTitleEl.textContent = t.scanHintTitle
       scanSubEl.textContent = t.scanHintSub
       dragHintEl.textContent = t.previewDragHint
-      placeLabelEl.textContent = isPlaced ? t.repositionCta : t.placeCta
+      scanDockLabelEl.textContent = t.scanBtn
+      mapDockLabelEl.textContent = `${t.mapBtn} (${passport.discovered.length}/${total})`
 
       if (anchorMode === 'image-target-slam') {
         statusDotEl.classList.remove('is-idle')
@@ -338,12 +352,12 @@ ecs.registerComponent({
         statusLabelEl.textContent = t.badgePreview3d
       } else {
         statusDotEl.classList.add('is-idle')
-        statusLabelEl.textContent = imageTargetCount > 0 ? `${imageTargetCount} TARGETS` : 'SLAM'
+        statusLabelEl.textContent = imageTargetCount > 0 ? `${imageTargetCount} TARGETS` : 'SCAN AR'
       }
     }
 
-    const renderSwitcher = () => {
-      if (!catalog) return
+    const renderDevSwitcher = () => {
+      if (!devMode || !catalog) return
       const passport = loadPassport()
       switcherEl.innerHTML = ''
       catalog.legends.forEach((legend) => {
@@ -354,9 +368,7 @@ ecs.registerComponent({
         const solved = passport.quizzesSolved.includes(legend.id)
         btn.innerHTML = `${escapeHtml(legend.shortName)}${solved ? ' <span class="sp-switch-check">★</span>' : discovered ? ' <span class="sp-switch-check">✓</span>' : ''}`
         btn.addEventListener('click', () => {
-          if (!isPlaced) {
-            placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
-          }
+          if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
           openLegend(legend.id)
         })
         switcherEl.appendChild(btn)
@@ -399,13 +411,8 @@ ecs.registerComponent({
 
     const applyTotemToEntity = async (legend: LegendData) => {
       const token = ++renderToken
-      const overrideSrc =
-        catalogSource === 'remote-cms'
-          ? legend.imageUrl
-          : schemaAssetOverrides[legend.id] || legend.imageUrl
-
       pedestal.setAccentColor(legend.accentColor)
-      const rendered = await renderLegendTotem(legend, locale, overrideSrc)
+      const rendered = await renderLegendTotem(legend, locale, legend.imageUrl)
       if (isDisposed || token !== renderToken || !photoEntity) return
 
       activeAspect = rendered.aspect
@@ -435,7 +442,6 @@ ecs.registerComponent({
 
       let targetMesh = getPhotoMesh()
       if (!targetMesh && three) {
-        // Wait briefly for ECS to mount the mesh before falling back
         await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())))
         if (isDisposed || token !== renderToken) return
         targetMesh = getPhotoMesh()
@@ -462,16 +468,17 @@ ecs.registerComponent({
         return
       }
 
-      // Safe fallback to ECS UnlitMaterial if Three mesh isn't mounted yet
-      ecs.UnlitMaterial.set(world, photoEntity, {
-        r: 255,
-        g: 255,
-        b: 255,
-        textureSrc: overrideSrc,
-        opacity: 1,
-        side: 'double',
-        forceTransparent: true,
-      })
+      if (legend.imageUrl) {
+        ecs.UnlitMaterial.set(world, photoEntity, {
+          r: 255,
+          g: 255,
+          b: 255,
+          textureSrc: legend.imageUrl,
+          opacity: 1,
+          side: 'double',
+          forceTransparent: true,
+        })
+      }
     }
 
     const computeYawToCamera = (posX: number, posZ: number): number => {
@@ -515,11 +522,7 @@ ecs.registerComponent({
           const len = Math.hypot(fx, fz)
           const dirX = len > 0.001 ? fx / len : 0
           const dirZ = len > 0.001 ? fz / len : -1
-          currentBasePos = {
-            x: camPos.x + dirX * 2.2,
-            y: 0,
-            z: camPos.z + dirZ * 2.2,
-          }
+          currentBasePos = { x: camPos.x + dirX * 2.2, y: 0, z: camPos.z + dirZ * 2.2 }
           ecs.Position.set(world, figureRoot, currentBasePos)
           previewYawRad = Math.atan2(camPos.x - currentBasePos.x, camPos.z - currentBasePos.z)
           applyRootRotation(previewYawRad)
@@ -532,11 +535,7 @@ ecs.registerComponent({
         dragHintEl.classList.remove('hidden')
       } else if (mode === 'image-target-slam' && targetPose) {
         document.body.classList.remove('sp-preview-mode')
-        currentBasePos = {
-          x: targetPose.position.x,
-          y: targetPose.position.y,
-          z: targetPose.position.z,
-        }
+        currentBasePos = { x: targetPose.position.x, y: targetPose.position.y, z: targetPose.position.z }
         ecs.Position.set(world, figureRoot, currentBasePos)
         applyRootRotation(computeYawToCamera(currentBasePos.x, currentBasePos.z))
         dragHintEl.classList.add('hidden')
@@ -550,19 +549,13 @@ ecs.registerComponent({
           const camQuat = ecs.math.quat.zero()
           camMat.decomposeT(camPos)
           camMat.decomposeR(camQuat)
-
           const { x: qx, y: qy, z: qz, w: qw } = camQuat
           const fx = -2 * (qx * qz + qw * qy)
           const fz = -1 + 2 * (qx * qx + qy * qy)
           const len = Math.hypot(fx, fz)
           const dirX = len > 0.001 ? fx / len : 0
           const dirZ = len > 0.001 ? fz / len : -1
-          const dist = 1.95
-          currentBasePos = {
-            x: camPos.x + dirX * dist,
-            y: 0,
-            z: camPos.z + dirZ * dist,
-          }
+          currentBasePos = { x: camPos.x + dirX * 1.95, y: 0, z: camPos.z + dirZ * 1.95 }
           ecs.Position.set(world, figureRoot, currentBasePos)
           applyRootRotation(Math.atan2(camPos.x - currentBasePos.x, camPos.z - currentBasePos.z))
         }
@@ -572,7 +565,7 @@ ecs.registerComponent({
       ecs.Hidden.remove(world, figureRoot)
       isPlaced = true
       reticleEl.classList.add('hidden')
-      placeBtn.classList.add('hidden')
+      bottomDockEl.classList.add('hidden')
       ensurePedestalAttached()
       pedestal.triggerEntrance()
       updateTopChrome()
@@ -592,6 +585,9 @@ ecs.registerComponent({
       const t = UI_COPY[locale]
       const passport = loadPassport()
       const solved = passport.quizzesSolved.includes(legend.id)
+      const navPool = devMode
+        ? catalog?.legends || []
+        : (catalog?.legends || []).filter(l => passport.discovered.includes(l.id))
 
       athleteBadgeEl.textContent = `${pickText(legend.badge, locale)} · ${pickText(legend.locationZone, locale)}`
       athleteNameEl.textContent = legend.name
@@ -610,7 +606,6 @@ ecs.registerComponent({
       minCardBtn.setAttribute('aria-label', isMinimized ? t.expand : t.minimize)
       closeCardBtn.setAttribute('aria-label', t.close)
 
-      // Topic chips
       topicsBarEl.innerHTML = ''
       const clampedIdx = Math.min(currentTopicIndex, Math.max(0, legend.topics.length - 1))
       currentTopicIndex = clampedIdx
@@ -645,18 +640,20 @@ ecs.registerComponent({
       ctaLabelEl.textContent = pickText(legend.cta.label, locale)
       ctaSubEl.textContent = pickText(legend.cta.sublabel, locale)
 
-      prevBtn.textContent = `‹ ${t.prevLegend}`
-      nextBtn.textContent = `${t.nextLegend} ›`
+      // Hide spoiler prev/next when only 1 legend is discovered; open Map otherwise
+      const showPrevNext = navPool.length >= 2
+      prevBtn.textContent = showPrevNext ? `‹ ${t.prevLegend}` : `⌖ ${t.mapBtn}`
+      nextBtn.textContent = showPrevNext ? `${t.nextLegend} ›` : `⌕ ${t.scanBtn}`
 
-      if (catalog) {
-        dotsEl.innerHTML = catalog.legends
-          .map(l => `<span class="sp-dot${l.id === legend.id ? ' active' : ''}"></span>`)
-          .join('')
-      }
+      const dotLimit = Math.min(8, navPool.length)
+      dotsEl.innerHTML = navPool
+        .slice(0, dotLimit)
+        .map(l => `<span class="sp-dot${l.id === legend.id ? ' active' : ''}"></span>`)
+        .join('')
 
       cardEl.classList.toggle('is-minimized', isMinimized)
       cardEl.classList.remove('hidden')
-      placeBtn.classList.add('hidden')
+      bottomDockEl.classList.add('hidden')
       window.requestAnimationFrame(syncSubtitleOffset)
     }
 
@@ -664,19 +661,16 @@ ecs.registerComponent({
       const legend = getLegend(legendId)
       if (!legend || !catalog) return
 
-      const switched = legend.id !== currentLegendId
-      if (switched) {
+      if (legend.id !== currentLegendId) {
         stopVoiceUi()
         currentTopicIndex = 0
       }
 
       currentLegendId = legend.id
-      if (!skipDiscoveryAnim) {
-        pedestal.triggerEntrance()
-      }
+      if (!skipDiscoveryAnim) pedestal.triggerEntrance()
       applyTotemToEntity(legend)
       renderCardContent(legend)
-      renderSwitcher()
+      renderDevSwitcher()
 
       const { isNewDiscovery, justCompleted } = markLegendDiscovered(legend.id, catalog.legends.length)
       updateTopChrome()
@@ -686,16 +680,24 @@ ecs.registerComponent({
         spawnConfetti()
         showToast(UI_COPY[locale].passportRewardTitle)
       } else if (isNewDiscovery && !skipDiscoveryAnim) {
-        showToast(`★ ${legend.shortName} · ${UI_COPY[locale].passportUnlocked}`)
+        spawnConfetti()
+        showToast(`★ ${legend.name} · ${UI_COPY[locale].passportUnlocked}!`)
       }
     }
 
     const stepLegend = (delta: number) => {
-      if (!catalog || catalog.legends.length < 2) return
-      const idx = catalog.legends.findIndex(l => l.id === currentLegendId)
-      const nextIdx = (idx + delta + catalog.legends.length) % catalog.legends.length
+      if (!catalog) return
+      const passport = loadPassport()
+      const pool = devMode ? catalog.legends : catalog.legends.filter(l => passport.discovered.includes(l.id))
+      if (pool.length < 2) {
+        if (delta < 0) openMapModal()
+        else openScannerModal()
+        return
+      }
+      const idx = pool.findIndex(l => l.id === currentLegendId)
+      const nextIdx = (idx + delta + pool.length) % pool.length
       if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
-      openLegend(catalog.legends[nextIdx].id)
+      openLegend(pool[nextIdx].id)
     }
 
     const closeModal = () => {
@@ -706,6 +708,150 @@ ecs.registerComponent({
         URL.revokeObjectURL(activePhoto.url)
         activePhoto = null
       }
+    }
+
+    const toggleGps = () => {
+      if (gpsWatchId !== null) {
+        navigator.geolocation?.clearWatch(gpsWatchId)
+        gpsWatchId = null
+        userCoords = null
+        if (activeModal === 'map') openMapModal()
+        return
+      }
+      if (!navigator.geolocation) {
+        showToast(UI_COPY[locale].mapGpsError)
+        return
+      }
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+          if (activeModal === 'map') openMapModal()
+        },
+        () => {
+          gpsWatchId = null
+          showToast(UI_COPY[locale].mapGpsError)
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      )
+    }
+
+    const openMapModal = () => {
+      if (!catalog) return
+      activeModal = 'map'
+      analytics.track('map_opened')
+      renderRouteMapModal({
+        container: modalRootEl,
+        legends: catalog.legends,
+        passport: loadPassport(),
+        locale,
+        userCoords,
+        gpsActive: gpsWatchId !== null,
+        onToggleGps: toggleGps,
+        onOpenLegend: (id) => {
+          closeModal()
+          if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
+          openLegend(id)
+        },
+        onRequestScan: (hint) => {
+          openScannerModal(hint)
+        },
+        onClose: closeModal,
+      })
+    }
+
+    const openScannerModal = (hintLegend?: LegendData) => {
+      if (!catalog) return
+      const t = UI_COPY[locale]
+      activeModal = 'scan'
+      modalRootEl.classList.remove('hidden')
+
+      const clueBanner = hintLegend
+        ? `<div class="sp-scan-status"><strong>${escapeHtml(t.mapHintLabel)}:</strong> ${escapeHtml(pickText(hintLegend.clue, locale))}</div>`
+        : ''
+
+      modalRootEl.innerHTML = `
+        <div class="sp-modal-backdrop" id="sp-modal-bg">
+          <div class="sp-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(t.scanTitle)}">
+            <div class="sp-modal-head">
+              <div>
+                <h3>${escapeHtml(t.scanTitle)}</h3>
+                <p>${escapeHtml(t.scanSubtitle)}</p>
+              </div>
+              <button type="button" class="sp-round-btn" id="sp-modal-close" aria-label="${escapeHtml(t.close)}">✕</button>
+            </div>
+            ${clueBanner}
+            <button type="button" class="sp-btn-primary" id="sp-ocr-run" style="width:100%; margin-top:10px;">
+              ⌕ ${escapeHtml(t.scanOcrBtn)}
+            </button>
+            <input type="text" class="sp-scan-input" id="sp-scan-input" placeholder="${escapeHtml(t.scanInputPlaceholder)}" autocomplete="off" />
+            <div class="sp-scan-status hidden" id="sp-scan-status"></div>
+            <div class="sp-scan-results" id="sp-scan-results"></div>
+          </div>
+        </div>
+      `
+
+      const inputEl = modalRootEl.querySelector('#sp-scan-input') as HTMLInputElement
+      const statusEl = modalRootEl.querySelector('#sp-scan-status') as HTMLDivElement
+      const resultsEl = modalRootEl.querySelector('#sp-scan-results') as HTMLDivElement
+      const ocrBtn = modalRootEl.querySelector('#sp-ocr-run') as HTMLButtonElement
+
+      const revealMatches = (raw: string, source: 'ocr' | 'typed') => {
+        const matches = matchLegendsByText(raw, catalog!.legends).slice(0, 5)
+        resultsEl.innerHTML = ''
+        if (!raw.trim()) return
+
+        if (matches.length === 0) {
+          resultsEl.innerHTML = `<div class="sp-scan-status">${escapeHtml(source === 'ocr' ? `${t.scanOcrNoMatch} "${raw}"` : t.scanNoResults)}</div>`
+          return
+        }
+
+        const passport = loadPassport()
+        matches.forEach(({ legend }) => {
+          const found = passport.discovered.includes(legend.id)
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'sp-scan-match'
+          btn.innerHTML = `
+            <div>
+              <strong>${escapeHtml(found ? legend.name : pickText(legend.locationZone, locale))}</strong>
+              <span>${escapeHtml(found ? `${legend.era} · ${pickText(legend.discipline, locale)}` : pickText(legend.clue, locale))}</span>
+            </div>
+            <em>${escapeHtml(found ? t.mapOpenLegend : t.scanUnlockAction)} →</em>
+          `
+          btn.addEventListener('click', () => {
+            if (source === 'ocr') analytics.track('ocr_matched', legend.id, raw.slice(0, 40))
+            closeModal()
+            if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
+            openLegend(legend.id)
+          })
+          resultsEl.appendChild(btn)
+        })
+      }
+
+      inputEl.addEventListener('input', () => revealMatches(inputEl.value, 'typed'))
+
+      ocrBtn.addEventListener('click', async () => {
+        statusEl.classList.remove('hidden')
+        statusEl.textContent = t.scanOcrRunning
+        const out = await scanFrameWithOcr(catalog!.legends, world)
+        if (!out.supported) {
+          statusEl.textContent = t.scanOcrUnsupported
+          inputEl.focus()
+          return
+        }
+        if (!out.rawText) {
+          statusEl.textContent = t.scanOcrNoText
+          return
+        }
+        inputEl.value = out.rawText.slice(0, 60)
+        statusEl.textContent = `"${out.rawText.slice(0, 60)}"`
+        revealMatches(out.rawText, 'ocr')
+      })
+
+      modalRootEl.querySelector('#sp-modal-close')?.addEventListener('click', closeModal)
+      modalRootEl.querySelector('#sp-modal-bg')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeModal()
+      })
     }
 
     const openQuizModal = () => {
@@ -755,15 +901,11 @@ ecs.registerComponent({
             const { newlySolved, allSolved } = recordQuizResult(legend.id, true, catalog!.legends.length)
             fb.textContent = `${t.quizCorrectBadge} ${pickText(legend.quiz.explanation, locale)}`
             analytics.track('quiz_answered', legend.id, 'correct')
-            if (newlySolved || allSolved) {
-              spawnConfetti()
-            }
+            if (newlySolved || allSolved) spawnConfetti()
             updateTopChrome()
-            renderSwitcher()
+            renderDevSwitcher()
             renderCardContent(legend)
-            modalRootEl.querySelectorAll<HTMLButtonElement>('.sp-quiz-opt').forEach((b) => {
-              b.disabled = true
-            })
+            modalRootEl.querySelectorAll<HTMLButtonElement>('.sp-quiz-opt').forEach((b) => { b.disabled = true })
           } else {
             recordQuizResult(legend.id, false, catalog!.legends.length)
             fb.textContent = t.quizWrongTry
@@ -784,16 +926,17 @@ ecs.registerComponent({
       analytics.track('passport_opened')
       modalRootEl.classList.remove('hidden')
 
+      // Never spoil undiscovered names — show mystery label + zone clue!
       const rowsHtml = catalog.legends
         .map((legend) => {
           const found = passport.discovered.includes(legend.id)
           const solved = passport.quizzesSolved.includes(legend.id)
           const badge = solved ? '★ Quiz ✓' : found ? t.passportUnlocked : t.passportLocked
           return `
-            <div class="sp-stamp-row${found ? ' is-discovered' : ''}" data-legend="${escapeHtml(legend.id)}">
+            <div class="sp-stamp-row${found ? ' is-discovered' : ''}" data-legend="${escapeHtml(legend.id)}" data-found="${found ? '1' : '0'}">
               <div>
-                <strong>${escapeHtml(legend.name)}</strong>
-                <span>${escapeHtml(pickText(legend.locationZone, locale))} · ${escapeHtml(legend.era)}</span>
+                <strong>${found ? escapeHtml(legend.name) : `? ${escapeHtml(t.passportMysteryName)}`}</strong>
+                <span>${escapeHtml(found ? `${pickText(legend.locationZone, locale)} · ${legend.era}` : pickText(legend.clue, locale))}</span>
               </div>
               <span class="sp-stamp-badge${found ? ' is-ok' : ''}">${escapeHtml(badge)}</span>
             </div>
@@ -835,10 +978,15 @@ ecs.registerComponent({
       modalRootEl.querySelectorAll<HTMLElement>('.sp-stamp-row').forEach((row) => {
         row.addEventListener('click', () => {
           const id = row.dataset.legend
-          closeModal()
-          if (id) {
-            if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
+          const found = row.dataset.found === '1'
+          if (!id) return
+          if (found) {
+            closeModal()
+            if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
             openLegend(id)
+          } else {
+            const leg = getLegend(id)
+            openScannerModal(leg)
           }
         })
       })
@@ -849,14 +997,8 @@ ecs.registerComponent({
       if (!legend) return
       const t = UI_COPY[locale]
       try {
-        if (!isPlaced) placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
-        const captured = await captureCommemorativePhoto(
-          world,
-          legend,
-          locale,
-          t.photoFrameSub,
-          isArCameraActive
-        )
+        if (!isPlaced) placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
+        const captured = await captureCommemorativePhoto(world, legend, locale, t.photoFrameSub, isArCameraActive)
         activePhoto = captured
         activeModal = 'photo'
         analytics.track('photo_captured', legend.id)
@@ -896,14 +1038,12 @@ ecs.registerComponent({
         modalRootEl.querySelector('#sp-modal-bg')?.addEventListener('click', (e) => {
           if (e.target === e.currentTarget) closeModal()
         })
-
         modalRootEl.querySelector('#sp-save-photo')?.addEventListener('click', () => {
           const a = document.createElement('a')
           a.href = captured.url
           a.download = captured.filename
           a.click()
         })
-
         modalRootEl.querySelector('#sp-share-photo')?.addEventListener('click', async () => {
           try {
             const file = new File([captured.blob], captured.filename, { type: 'image/png' })
@@ -914,7 +1054,7 @@ ecs.registerComponent({
             })
             analytics.track('photo_shared', legend.id)
           } catch {
-            // User canceled share sheet
+            // user cancelled
           }
         })
       } catch {
@@ -940,12 +1080,16 @@ ecs.registerComponent({
               ? t.sourceCache
               : t.sourceBundled
 
+      const passport = loadPassport()
       const creditsHtml = catalog.legends
+        .filter(l => devMode || passport.discovered.includes(l.id) || l.imageUrl)
+        .slice(0, 18)
         .map((l) => {
           const link = l.photoLicenseUrl
             ? ` (<a href="${escapeHtml(l.photoLicenseUrl)}" target="_blank" rel="noopener noreferrer">fonte</a>)`
             : ''
-          return `<div class="sp-credit-line"><strong>${escapeHtml(l.shortName)}:</strong> ${escapeHtml(l.photoCredit)}${link}</div>`
+          const nameLabel = passport.discovered.includes(l.id) ? l.shortName : 'Arquivo'
+          return `<div class="sp-credit-line"><strong>${escapeHtml(nameLabel)}:</strong> ${escapeHtml(l.photoCredit)}${link}</div>`
         })
         .join('')
 
@@ -972,7 +1116,7 @@ ecs.registerComponent({
             </div>
             <div class="sp-info-section">
               <h4>${escapeHtml(t.infoCmsLabel)}</h4>
-              <div class="sp-credit-line">${escapeHtml(sourceLabel)} · v${escapeHtml(catalog.version)}</div>
+              <div class="sp-credit-line">${escapeHtml(sourceLabel)} · v${escapeHtml(catalog.version)} · <strong>${catalog.legends.length}</strong> placas/figuras</div>
               <div class="sp-credit-line">Image Targets ativos: <strong>${imageTargetCount}</strong></div>
             </div>
             <div class="sp-info-section">
@@ -998,7 +1142,7 @@ ecs.registerComponent({
             await navigator.share({ title: 'Museu Sporting AR', url: shareUrl })
             return
           } catch {
-            // Fall back to clipboard
+            // fallback
           }
         }
         try {
@@ -1012,19 +1156,24 @@ ecs.registerComponent({
         resetPassport()
         analytics.reset()
         updateTopChrome()
-        renderSwitcher()
-        const legend = getLegend(currentLegendId)
-        if (legend) renderCardContent(legend)
+        renderDevSwitcher()
         showToast(t.infoResetDone)
         closeModal()
       })
     }
 
-    // UI Listeners
-    placeBtn.addEventListener('click', () => {
-      placeLegend(anchorMode === 'preview-3d' ? 'preview-3d' : 'manual-slam')
-      openLegend(currentLegendId)
-    })
+    // Wire events
+    mapTopBtn.addEventListener('click', openMapModal)
+    mapDockBtn.addEventListener('click', openMapModal)
+    scanDockBtn.addEventListener('click', () => openScannerModal())
+    passportBtn.addEventListener('click', openPassportModal)
+    infoBtn.addEventListener('click', openInfoModal)
+    photoBtn.addEventListener('click', handleCapturePhoto)
+    photoTopBtn.addEventListener('click', handleCapturePhoto)
+    quizBtn.addEventListener('click', openQuizModal)
+    ctaLinkEl.addEventListener('click', () => analytics.track('cta_clicked', currentLegendId))
+    prevBtn.addEventListener('click', () => stepLegend(-1))
+    nextBtn.addEventListener('click', () => stepLegend(1))
 
     const toggleMinimize = () => {
       isMinimized = !isMinimized
@@ -1044,7 +1193,8 @@ ecs.registerComponent({
     closeCardBtn.addEventListener('click', () => {
       stopVoiceUi()
       cardEl.classList.add('hidden')
-      placeBtn.classList.remove('hidden')
+      bottomDockEl.classList.remove('hidden')
+      if (isArCameraActive) reticleEl.classList.remove('hidden')
       updateTopChrome()
       syncSubtitleOffset()
     })
@@ -1080,21 +1230,10 @@ ecs.registerComponent({
           voiceIconEl.textContent = '▶'
           voiceLabelEl.textContent = UI_COPY[locale].listenLegend
           subtitleBarEl.classList.add('hidden')
-          if (completed) {
-            analytics.track('voice_completed', legend.id)
-          }
+          if (completed) analytics.track('voice_completed', legend.id)
         },
       })
     })
-
-    quizBtn.addEventListener('click', openQuizModal)
-    photoBtn.addEventListener('click', handleCapturePhoto)
-    photoTopBtn.addEventListener('click', handleCapturePhoto)
-    passportBtn.addEventListener('click', openPassportModal)
-    infoBtn.addEventListener('click', openInfoModal)
-    ctaLinkEl.addEventListener('click', () => analytics.track('cta_clicked', currentLegendId))
-    prevBtn.addEventListener('click', () => stepLegend(-1))
-    nextBtn.addEventListener('click', () => stepLegend(1))
 
     langBtn.addEventListener('click', () => {
       const order: Locale[] = ['pt', 'en', 'es']
@@ -1103,17 +1242,17 @@ ecs.registerComponent({
       analytics.track('language_changed', currentLegendId, locale)
       if (voice.isPlaying()) stopVoiceUi()
       updateTopChrome()
-      renderSwitcher()
+      renderDevSwitcher()
       const legend = getLegend(currentLegendId)
-      if (legend) {
+      if (legend && !cardEl.classList.contains('hidden')) {
         renderCardContent(legend)
         if (isPlaced) applyTotemToEntity(legend)
       }
       if (activeModal === 'passport') openPassportModal()
+      if (activeModal === 'map') openMapModal()
       if (activeModal === 'info') openInfoModal()
     })
 
-    // Drag-to-orbit interaction for Desktop / 3D preview mode
     const onPointerDown = (e: PointerEvent) => {
       if (anchorMode !== 'preview-3d') return
       const target = e.target as HTMLElement | null
@@ -1129,22 +1268,17 @@ ecs.registerComponent({
       previewYawRad += dx * 0.0085
       applyRootRotation(previewYawRad)
     }
-    const onPointerUp = () => {
-      previewDragActive = false
-    }
+    const onPointerUp = () => { previewDragActive = false }
     window.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', onPointerUp)
 
-    const onVisibilityChange = () => {
-      if (document.hidden) analytics.flushDwell()
-    }
+    const onVisibilityChange = () => { if (document.hidden) analytics.flushDwell() }
     const onBeforeUnload = () => analytics.flushDwell()
     document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('beforeunload', onBeforeUnload)
 
-    // Detect live XR8 camera readiness
     const onRealityReady = () => {
       if (forcedPreview) return
       isArCameraActive = true
@@ -1155,7 +1289,6 @@ ecs.registerComponent({
     }
     world.events.addListener(world.events.globalId, 'realityready', onRealityReady)
 
-    // Image Target + SLAM hybrid bridge
     const imageTargetBridge = initImageTargetBridge(world, (legendId, pose) => {
       if (isDisposed) return
       analytics.track('target_found', legendId, pose.name)
@@ -1170,7 +1303,7 @@ ecs.registerComponent({
       if (!isDisposed) updateTopChrome()
     })
 
-    // Boot catalog & initial experience
+    // Boot catalog & dynamic discovery mode
     loadLegendsCatalog().then(({ catalog: loaded, source }) => {
       if (isDisposed) return
       catalog = loaded
@@ -1180,11 +1313,19 @@ ecs.registerComponent({
       currentLegendId = matched ? matched.id : loaded.defaultLegendId
 
       analytics.track('session_start', currentLegendId, source)
-      renderSwitcher()
+      renderDevSwitcher()
       updateTopChrome()
 
-      // Desktop / forced preview shows the monument immediately in an interactive 3D studio
-      if (forcedPreview || (isLikelyDesktop() && !fieldMode)) {
+      if (matched) {
+        // Explicit deep-link (?legend=...) opens straight into that legend
+        window.setTimeout(() => {
+          if (isDisposed) return
+          placeLegend(isArCameraActive ? 'manual-slam' : 'preview-3d')
+          openLegend(matched.id)
+          dismissSplash()
+        }, 280)
+      } else if (forcedPreview || isLikelyDesktop()) {
+        // Desktop / preview: show featured monument cleanly with Map + Scan right in reach
         window.setTimeout(() => {
           if (isDisposed || isArCameraActive) return
           placeLegend('preview-3d')
@@ -1192,23 +1333,19 @@ ecs.registerComponent({
           dismissSplash()
         }, 280)
       } else {
-        // Mobile AR: preload first legend texture in background and reveal scanner reticle immediately
-        const firstLegend = getLegend(currentLegendId)
-        if (firstLegend) applyTotemToEntity(firstLegend)
+        // Mobile AR: stay in dynamic discovery/scanner mode (no spoilers until scanned!)
         window.setTimeout(dismissSplash, 320)
 
-        // Safety fallback: if XR8 camera doesn't start within 2.2s (e.g. permission denied,
-        // in-app browser, or desktop), switch to 3D preview so the screen never stays dark.
+        // Safety fallback: if camera doesn't start within 2.4s, open interactive 3D showcase
         window.setTimeout(() => {
-          if (isDisposed || isArCameraActive || isPlaced) return
+          if (isDisposed || isArCameraActive || isPlaced || activeModal !== 'none') return
           placeLegend('preview-3d')
           openLegend(currentLegendId, true)
           showToast(UI_COPY[locale].cameraErrorTitle)
-        }, 2200)
+        }, 2400)
       }
     })
 
-    // Fallback safety so splash never stays stuck
     window.setTimeout(dismissSplash, 2000)
 
     const tick = (dtSec: number) => {
@@ -1218,7 +1355,6 @@ ecs.registerComponent({
 
       const anim = pedestal.tick(dtSec, elapsedSec)
 
-      // Smooth gentle floating breathing on the athlete totem
       if (photoEntity) {
         const targetHeight = activeIsCutout ? 1.56 : 1.48
         const baseY = activeIsCutout ? targetHeight * 0.5 + 0.02 : targetHeight * 0.5 + 0.1
@@ -1239,7 +1375,6 @@ ecs.registerComponent({
         }
       }
 
-      // Gentle auto-orbit in preview mode or smooth Y-axis billboard facing camera in AR
       if (anchorMode === 'preview-3d') {
         if (previewAutoSpin && !previewDragActive) {
           previewYawRad = Math.sin(elapsedSec * 0.45) * 0.24
@@ -1261,6 +1396,7 @@ ecs.registerComponent({
         isDisposed = true
         analytics.flushDwell()
         voice.stop()
+        if (gpsWatchId !== null) navigator.geolocation?.clearWatch(gpsWatchId)
         imageTargetBridge.dispose()
         pedestal.dispose()
         disposeTotemTexture()

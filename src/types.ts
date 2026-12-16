@@ -2,6 +2,15 @@ export type Locale = 'pt' | 'en' | 'es'
 
 export type LocalizedText = Record<Locale, string>
 
+export type ZoneKey = 'pavilhao' | 'estadio' | 'violinos-fundadores'
+
+export type MemorialType = 'passeio' | 'porta' | 'estatua' | 'busto' | 'rua' | 'campo'
+
+export interface LegendCoords {
+  lat: number
+  lng: number
+}
+
 export interface LegendStat {
   value: string
   label: LocalizedText
@@ -38,13 +47,18 @@ export interface LegendData {
   shortName: string
   name: string
   era: string
+  zoneKey: ZoneKey
+  memorialType: MemorialType
+  coords: LegendCoords
+  clue: LocalizedText
+  scanKeywords: string[]
   badge: LocalizedText
   discipline: LocalizedText
   locationZone: LocalizedText
   yearsLabel: LocalizedText
   accentColor: string
-  imageUrl: string
-  portraitMode: 'auto' | 'archival' | 'cutout'
+  imageUrl?: string
+  portraitMode: 'auto' | 'archival' | 'cutout' | 'monogram'
   photoCredit: string
   photoLicenseUrl?: string
   audioUrl?: string
@@ -85,6 +99,8 @@ export type AnalyticsEventName =
   | 'session_start'
   | 'plaque_opened'
   | 'target_found'
+  | 'ocr_matched'
+  | 'map_opened'
   | 'topic_viewed'
   | 'voice_played'
   | 'voice_completed'
@@ -121,6 +137,9 @@ declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     THREE?: any
+    TextDetector?: new () => {
+      detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>>
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     XR8?: {
       XrController?: {

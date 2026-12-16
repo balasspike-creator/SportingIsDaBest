@@ -1077,4 +1077,242 @@ body.sp-preview-mode {
     width: min(460px, calc(100vw - 460px));
   }
 }
+
+/* Bottom dual action dock (Scan + Map when card closed) */
+#sporting-plaque-ui .sp-bottom-dock {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+}
+
+#sporting-plaque-ui .sp-bottom-dock .sp-place-btn {
+  position: static;
+  transform: none;
+  padding: 12px 18px;
+  font-size: 13px;
+}
+
+#sporting-plaque-ui .sp-dock-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--sp-border-gold);
+  background: rgba(5, 24, 16, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #f9e8a2;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44);
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-dock-secondary:active {
+  transform: scale(0.96);
+}
+
+/* Interactive Alvalade Campus Route Map */
+#sporting-plaque-ui .sp-map-modal {
+  width: min(100%, 500px);
+}
+
+#sporting-plaque-ui .sp-map-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+#sporting-plaque-ui .sp-map-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1 1 auto;
+}
+
+#sporting-plaque-ui .sp-map-filters::-webkit-scrollbar {
+  display: none;
+}
+
+#sporting-plaque-ui .sp-gps-btn {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 42, 58, 0.72);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#sporting-plaque-ui .sp-gps-btn.is-on {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+#sporting-plaque-ui .sp-map-stage {
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  background: #03130c;
+}
+
+#sporting-plaque-ui .sp-campus-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+#sporting-plaque-ui .sp-map-pin.is-near circle {
+  animation: sp-pulse-dot 1.4s ease-in-out infinite;
+}
+
+#sporting-plaque-ui .sp-map-detail {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(230, 194, 90, 0.32);
+}
+
+#sporting-plaque-ui .sp-map-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#sporting-plaque-ui .sp-map-zone {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sp-gold);
+}
+
+#sporting-plaque-ui .sp-map-detail-head strong {
+  display: block;
+  font-size: 15px;
+  margin-top: 2px;
+  color: #fff;
+}
+
+#sporting-plaque-ui .sp-map-sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sp-muted);
+}
+
+#sporting-plaque-ui .sp-map-dist {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #bae6fd;
+  white-space: nowrap;
+}
+
+#sporting-plaque-ui .sp-map-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#sporting-plaque-ui .sp-map-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(183, 215, 199, 0.78);
+  text-align: center;
+}
+
+/* OCR / Text Plaque Scanner Modal */
+#sporting-plaque-ui .sp-scan-input {
+  width: 100%;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: rgba(0, 0, 0, 0.32);
+  color: #fff;
+  font-size: 14px;
+  outline: none;
+  margin-top: 10px;
+}
+
+#sporting-plaque-ui .sp-scan-input::placeholder {
+  color: rgba(183, 215, 199, 0.62);
+}
+
+#sporting-plaque-ui .sp-scan-input:focus {
+  border-color: var(--sp-gold);
+}
+
+#sporting-plaque-ui .sp-scan-status {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--sp-muted);
+}
+
+#sporting-plaque-ui .sp-scan-results {
+  margin-top: 10px;
+  display: grid;
+  gap: 7px;
+}
+
+#sporting-plaque-ui .sp-scan-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  background: rgba(0, 168, 89, 0.14);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+#sporting-plaque-ui .sp-scan-match strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+#sporting-plaque-ui .sp-scan-match span {
+  display: block;
+  font-size: 11px;
+  color: var(--sp-muted);
+}
+
+#sporting-plaque-ui .sp-scan-match em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sp-gold);
+  white-space: nowrap;
+}
 `

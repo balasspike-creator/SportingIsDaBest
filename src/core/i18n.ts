@@ -32,9 +32,38 @@ export interface UiStrings {
   passportProgress: string
   passportUnlocked: string
   passportLocked: string
+  passportMysteryName: string
   passportRewardTitle: string
   passportRewardDesc: string
   passportRewardDemoTag: string
+  mapBtn: string
+  mapTitle: string
+  mapSubtitle: string
+  mapApproxNote: string
+  mapFilterAll: string
+  mapFilterArena: string
+  mapFilterStadium: string
+  mapFilterFounders: string
+  mapFilterLocked: string
+  mapGpsOn: string
+  mapGpsOff: string
+  mapGpsError: string
+  mapDistanceAway: string
+  mapOpenLegend: string
+  mapScanThis: string
+  mapDemoUnlock: string
+  mapHintLabel: string
+  scanBtn: string
+  scanTitle: string
+  scanSubtitle: string
+  scanOcrBtn: string
+  scanOcrRunning: string
+  scanOcrUnsupported: string
+  scanOcrNoText: string
+  scanOcrNoMatch: string
+  scanInputPlaceholder: string
+  scanNoResults: string
+  scanUnlockAction: string
   infoTitle: string
   infoCreditsLabel: string
   infoCmsLabel: string
@@ -64,10 +93,10 @@ export interface UiStrings {
 export const UI_COPY: Record<Locale, UiStrings> = {
   pt: {
     brandTag: 'Museu AR',
-    placeCta: 'Colocar Lenda no Chão',
+    placeCta: 'Colocar Lenda',
     repositionCta: 'Reposicionar',
-    scanHintTitle: 'Aponta para uma placa no chão',
-    scanHintSub: 'Reconhecimento automático · ou escolhe abaixo',
+    scanHintTitle: 'Aponta para uma placa ou porta',
+    scanHintSub: 'Usa o Scan ou abre o Mapa do Percurso',
     badgeImageTarget: 'Placa · SLAM',
     badgeManualSlam: 'Ancorado · SLAM',
     badgePreview3d: 'Pré-visualização 3D',
@@ -88,13 +117,42 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     photoBack: 'Voltar ao AR',
     photoFrameSub: 'Alvalade · Museu Sporting AR',
     passportTitle: 'Passaporte das Lendas',
-    passportSubtitle: 'Descobre as placas e coleciona os carimbos',
+    passportSubtitle: 'Descobre placas, portas e estátuas em Alvalade',
     passportProgress: 'lendas descobertas',
     passportUnlocked: 'Descoberta',
     passportLocked: 'Por descobrir',
+    passportMysteryName: 'Lenda por descobrir',
     passportRewardTitle: 'Percurso Completo!',
     passportRewardDesc: 'Apresenta este passe demonstrativo para ilustrar a futura recompensa na Loja Verde ou bilhete do Museu Sporting.',
     passportRewardDemoTag: 'PROTÓTIPO · CÓDIGO DEMO: LEAO-AR-1906',
+    mapBtn: 'Mapa',
+    mapTitle: 'Mapa do Percurso',
+    mapSubtitle: 'Estádio José Alvalade & Pavilhão João Rocha',
+    mapApproxNote: 'Localizações aproximadas no complexo. Os nomes permanecem escondidos até identificares cada placa.',
+    mapFilterAll: 'Todas',
+    mapFilterArena: 'Pavilhão',
+    mapFilterStadium: 'Estádio',
+    mapFilterFounders: 'Violinos & Fund.',
+    mapFilterLocked: 'Escondidas',
+    mapGpsOn: 'GPS ativo',
+    mapGpsOff: 'Ativar GPS',
+    mapGpsError: 'GPS indisponível neste dispositivo.',
+    mapDistanceAway: 'de distância',
+    mapOpenLegend: 'Abrir em AR',
+    mapScanThis: 'Identificar Placa',
+    mapDemoUnlock: 'Desbloquear (demo)',
+    mapHintLabel: 'Pista',
+    scanBtn: 'Scan',
+    scanTitle: 'Identificar Placa',
+    scanSubtitle: 'Lê o texto gravado via câmara (OCR) ou escreve uma palavra da placa',
+    scanOcrBtn: 'Ler Placa com Câmara (OCR)',
+    scanOcrRunning: 'A analisar imagem…',
+    scanOcrUnsupported: 'OCR nativo indisponível neste browser — escreve uma palavra da placa abaixo.',
+    scanOcrNoText: 'Não detetei texto nítido. Aproxima mais ou escreve abaixo.',
+    scanOcrNoMatch: 'Texto lido sem correspondência clara:',
+    scanInputPlaceholder: 'Ex.: Peyroteo, Porta 1, 1984, Hóquei, Rotunda…',
+    scanNoResults: 'Nenhuma placa corresponde. Tenta outra palavra ou pista no Mapa.',
+    scanUnlockAction: 'Revelar Lenda',
     infoTitle: 'Sobre & Estatísticas',
     infoCreditsLabel: 'Créditos Fotográficos',
     infoCmsLabel: 'Fonte de Conteúdos (CMS)',
@@ -112,8 +170,8 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     statQuizzes: 'Quizzes certos',
     statPhotos: 'Fotos tiradas',
     statCta: 'Cliques Museu/Loja',
-    cameraErrorTitle: 'Câmara indisponível neste dispositivo',
-    cameraErrorSub: 'Modo de demonstração 3D ativado automaticamente.',
+    cameraErrorTitle: 'Câmara indisponível — modo 3D ativo',
+    cameraErrorSub: 'Usa o Mapa ou o Scan para explorar as 25 lendas.',
     linkCopied: 'Ligação copiada!',
     sourceRemote: 'CMS Remoto',
     sourceLocal: 'JSON Externo (./data/legends.json)',
@@ -122,10 +180,10 @@ export const UI_COPY: Record<Locale, UiStrings> = {
   },
   en: {
     brandTag: 'Museum AR',
-    placeCta: 'Place Legend on Ground',
+    placeCta: 'Place Legend',
     repositionCta: 'Reposition',
-    scanHintTitle: 'Point at a ground plaque',
-    scanHintSub: 'Auto-detection · or select a legend below',
+    scanHintTitle: 'Point at a plaque or gate',
+    scanHintSub: 'Use Scan or open the Route Map',
     badgeImageTarget: 'Plaque · SLAM',
     badgeManualSlam: 'Anchored · SLAM',
     badgePreview3d: '3D Preview',
@@ -146,13 +204,42 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     photoBack: 'Back to AR',
     photoFrameSub: 'Alvalade · Sporting Museum AR',
     passportTitle: 'Legends Passport',
-    passportSubtitle: 'Discover plaques and collect every stamp',
+    passportSubtitle: 'Discover plaques, gates, and statues in Alvalade',
     passportProgress: 'legends discovered',
     passportUnlocked: 'Discovered',
     passportLocked: 'Locked',
+    passportMysteryName: 'Undiscovered Legend',
     passportRewardTitle: 'Trail Complete!',
     passportRewardDesc: 'This demo pass illustrates the future club reward concept for Loja Verde or Museu Sporting tickets.',
     passportRewardDemoTag: 'PROTOTYPE · DEMO CODE: LEAO-AR-1906',
+    mapBtn: 'Map',
+    mapTitle: 'Route Map',
+    mapSubtitle: 'José Alvalade Stadium & João Rocha Arena',
+    mapApproxNote: 'Approximate complex positions. Names remain hidden until you identify each plaque.',
+    mapFilterAll: 'All',
+    mapFilterArena: 'Arena',
+    mapFilterStadium: 'Stadium',
+    mapFilterFounders: 'Violins & Found.',
+    mapFilterLocked: 'Hidden',
+    mapGpsOn: 'GPS active',
+    mapGpsOff: 'Enable GPS',
+    mapGpsError: 'GPS unavailable on this device.',
+    mapDistanceAway: 'away',
+    mapOpenLegend: 'Open in AR',
+    mapScanThis: 'Scan Plaque',
+    mapDemoUnlock: 'Unlock (demo)',
+    mapHintLabel: 'Clue',
+    scanBtn: 'Scan',
+    scanTitle: 'Identify Plaque',
+    scanSubtitle: 'Read engraved text via camera (OCR) or type any keyword on the plaque',
+    scanOcrBtn: 'Scan Plaque Text (OCR)',
+    scanOcrRunning: 'Scanning frame…',
+    scanOcrUnsupported: 'Native OCR unavailable here — type a plaque word below.',
+    scanOcrNoText: 'No crisp text detected. Move closer or type below.',
+    scanOcrNoMatch: 'Read text with no clear match:',
+    scanInputPlaceholder: 'e.g. Peyroteo, Gate 1, 1984, Hockey, Lion…',
+    scanNoResults: 'No matching plaque. Try another word or check the Map clue.',
+    scanUnlockAction: 'Reveal Legend',
     infoTitle: 'About & Analytics',
     infoCreditsLabel: 'Photo Credits',
     infoCmsLabel: 'Content Source (CMS)',
@@ -170,8 +257,8 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     statQuizzes: 'Quizzes solved',
     statPhotos: 'Photos taken',
     statCta: 'Museum/Store clicks',
-    cameraErrorTitle: 'Camera unavailable on this device',
-    cameraErrorSub: 'Interactive 3D showcase enabled automatically.',
+    cameraErrorTitle: 'Camera unavailable — 3D mode active',
+    cameraErrorSub: 'Use the Map or Scan to explore all 25 legends.',
     linkCopied: 'Link copied!',
     sourceRemote: 'Remote CMS',
     sourceLocal: 'External JSON (./data/legends.json)',
@@ -180,10 +267,10 @@ export const UI_COPY: Record<Locale, UiStrings> = {
   },
   es: {
     brandTag: 'Museo AR',
-    placeCta: 'Colocar Leyenda en el Suelo',
+    placeCta: 'Colocar Leyenda',
     repositionCta: 'Reposicionar',
-    scanHintTitle: 'Apunta a una placa en el suelo',
-    scanHintSub: 'Reconocimiento automático · o elige abajo',
+    scanHintTitle: 'Apunta a una placa o puerta',
+    scanHintSub: 'Usa Scan o abre el Mapa del Recorrido',
     badgeImageTarget: 'Placa · SLAM',
     badgeManualSlam: 'Anclado · SLAM',
     badgePreview3d: 'Vista previa 3D',
@@ -204,13 +291,42 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     photoBack: 'Volver al AR',
     photoFrameSub: 'Alvalade · Museo Sporting AR',
     passportTitle: 'Pasaporte de Leyendas',
-    passportSubtitle: 'Descubre las placas y colecciona cada sello',
+    passportSubtitle: 'Descubre placas, puertas y estatuas en Alvalade',
     passportProgress: 'leyendas descubiertas',
     passportUnlocked: 'Descubierta',
     passportLocked: 'Pendiente',
+    passportMysteryName: 'Leyenda oculta',
     passportRewardTitle: '¡Recorrido Completo!',
     passportRewardDesc: 'Este pase de demostración ilustra la futura recompensa en la Loja Verde o entrada del Museo Sporting.',
     passportRewardDemoTag: 'PROTOTIPO · CÓDIGO DEMO: LEAO-AR-1906',
+    mapBtn: 'Mapa',
+    mapTitle: 'Mapa del Recorrido',
+    mapSubtitle: 'Estadio José Alvalade y Pabellón João Rocha',
+    mapApproxNote: 'Ubicaciones aproximadas. Los nombres permanecen ocultos hasta identificar cada placa.',
+    mapFilterAll: 'Todas',
+    mapFilterArena: 'Pabellón',
+    mapFilterStadium: 'Estadio',
+    mapFilterFounders: 'Violines y Fund.',
+    mapFilterLocked: 'Ocultas',
+    mapGpsOn: 'GPS activo',
+    mapGpsOff: 'Activar GPS',
+    mapGpsError: 'GPS no disponible en este dispositivo.',
+    mapDistanceAway: 'de distancia',
+    mapOpenLegend: 'Abrir en AR',
+    mapScanThis: 'Identificar Placa',
+    mapDemoUnlock: 'Desbloquear (demo)',
+    mapHintLabel: 'Pista',
+    scanBtn: 'Scan',
+    scanTitle: 'Identificar Placa',
+    scanSubtitle: 'Lee el texto grabado por cámara (OCR) o escribe una palabra de la placa',
+    scanOcrBtn: 'Leer Placa con Cámara (OCR)',
+    scanOcrRunning: 'Analizando imagen…',
+    scanOcrUnsupported: 'OCR nativo no disponible — escribe una palabra abajo.',
+    scanOcrNoText: 'No detecté texto nítido. Acércate o escribe abajo.',
+    scanOcrNoMatch: 'Texto leído sin coincidencia clara:',
+    scanInputPlaceholder: 'Ej.: Peyroteo, Puerta 1, 1984, Hockey, León…',
+    scanNoResults: 'Sin coincidencias. Prueba otra palabra o consulta el Mapa.',
+    scanUnlockAction: 'Revelar Leyenda',
     infoTitle: 'Acerca y Analítica',
     infoCreditsLabel: 'Créditos Fotográficos',
     infoCmsLabel: 'Fuente de Contenidos (CMS)',
@@ -228,8 +344,8 @@ export const UI_COPY: Record<Locale, UiStrings> = {
     statQuizzes: 'Quizzes acertados',
     statPhotos: 'Fotos hechas',
     statCta: 'Clics Museo/Tienda',
-    cameraErrorTitle: 'Cámara no disponible en este dispositivo',
-    cameraErrorSub: 'Modo demostración 3D activado automáticamente.',
+    cameraErrorTitle: 'Cámara no disponible — modo 3D activo',
+    cameraErrorSub: 'Usa el Mapa o Scan para explorar las 25 leyendas.',
     linkCopied: '¡Enlace copiado!',
     sourceRemote: 'CMS Remoto',
     sourceLocal: 'JSON Externo (./data/legends.json)',

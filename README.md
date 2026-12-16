@@ -4,16 +4,16 @@ Experiência interativa em **WebAR** (sem instalação de aplicação) que trans
 
 ## O que esta versão já inclui
 
-### V1 · Polimento visual, performance & preparação de terreno
-- **Correção crítica de orientação 3D**: o plano `FotoAtleta` estava rodado 90° em X (deitado no chão) e foi corrigido para ficar de pé, virado para o utilizador e com proporção automática (sem distorção).
-- **Fotografia real de Carlos Lopes**: substituída a imagem de teste com dados (`PNG_transparency_demonstration_1.png`) pela fotografia histórica da Maratona de Roterdão de 1985 (`src/assets/carlos-lopes.jpg`, otimizada para **120 KB** para carregamento rápido em 4G/5G — crédito *Sjakkelien Vollebregt / Anefo / Nationaal Archief*, CC BY-SA 3.0 NL).
-- **Totem de arquivo & deteção automática de PNG recortado** (`src/ar/totem-renderer.ts`):
-  - Enquanto usas fotos retangulares históricas, compõe um monólito translúcido estilo Museu Sporting com moldura verde/dourada, contraste editorial, selo de época e base gravada.
-  - Assim que substituíres qualquer imagem por um **PNG com fundo transparente**, ativa automaticamente o modo silhueta recortada com aura esmeralda e fade suave no chão.
-- **Pedestal luminoso em camadas** (`src/ar/pedestal.ts`): medalhão gravado, halo respirável aditivo, anel bússola rotativo com traços dourados, feixe vertical translúcido, partículas flutuantes e animação suave de entrada.
-- **Ponte real para Image Targets + SLAM** (`src/ar/image-targets.ts`): pronta a carregar `image-targets/manifest.json` e a fixar a lenda na vertical em SLAM sem piscar ao inclinar o telemóvel.
-- **Carregamento otimizado 4G/5G**: removido o pré-carregamento inútil do chunk `face` (~7,3 MiB poupados!), `publicPath: './'` para funcionar em subpastas (GitHub Pages / Cloudflare Pages) e ecrã de arranque temático.
-- **Modo Pré-visualização 3D no desktop**: se alguém abrir o link num computador sem câmara AR, vê imediatamente a lenda em 3D com rotação por arrasto em vez de um ecrã vazio.
+### V1 · Descoberta dinâmica, visual & preparação de terreno
+- **25 figuras reais do Sporting CP** mapeadas em **3 zonas** do complexo de Alvalade em [legends.json](src/data/legends.json) (Passeio da Fama / Pavilhão João Rocha, Portas do Estádio José Alvalade e Cinco Violinos / Fundadores), todas com dados trilingues (`PT / EN / ES`), relato de voz, 3 KPIs, 4 tópicos, citação, quiz, pista de descoberta, palavras-chave de scan e localização aproximada:
+  - **Pavilhão João Rocha & Passeio da Fama (9):** Carlos Lopes, Mário Moniz Pereira, Fernando Mamede, António Livramento, Joaquim Agostinho, João Rocha, Naide Gomes, Patrícia Mamona e Francis Obikwelu.
+  - **Estádio José Alvalade · Portas das Lendas (7):** Vítor Damas (Porta 1), Hilário Conceição (Porta 2), Francisco Stromp (Porta 3 & busto), Héctor Yazalde, Rui Jordão, Manuel Fernandes e Cristiano Ronaldo (Porta 7).
+  - **Cinco Violinos, Taça das Taças & Fundadores (9):** Fernando Peyroteo, José Travassos, Albano Pereira, Jesus Correia, Manuel Vasques, João Morais, Luís Figo, José Alvalade e Visconde de Alvalade (Rotunda & Estátua do Leão).
+- **15 retratos reais verificados** da Wikimedia Commons / arquivo histórico em `src/assets/` (com créditos e licenças no JSON) e **10 monólitos heráldicos** automáticos para figuras sem foto livre licenciada (prontos a receber PNGs recortados transparentes).
+- **Nomes escondidos + Mapa interativo do percurso** (`src/ui/route-map.ts`): a barra de nomes no topo fica escondida por omissão (só visível com `?dev=1`). O Passaporte e o Mapa mostram pontos mistério (`?`) com pistas até cada placa ser identificada — com filtros por zona, GPS opcional com distância em metros e botão «Desbloquear (demo)».
+- **Scanner inteligente de placas (`src/ar/plaque-matcher.ts`)**: combina **Image Targets 8th Wall**, **OCR nativo no browser (`TextDetector`)** e pesquisa tolerante a acentos por qualquer palavra gravada na placa, porta ou estátua.
+- **Totem inteligente / deteção automática de PNG recortado** (`src/ar/totem-renderer.ts`) e **pedestal luminoso animado em camadas** (`src/ar/pedestal.ts`).
+- **Carregamento otimizado 4G/5G**: preload apenas do chunk `slam` (~7,3 MiB poupados!), `publicPath: './'` e fallback automático para palco 3D se a câmara não iniciar.
 
 ### V2 · Imersão emocional
 - **“Ouvir a Lenda”** (`src/core/voice.ts`): botão no cartão que reproduz um relato curto (áudio real se `audioUrl` existir no JSON, ou Web Speech API PT-PT / EN / ES como fallback) com **legendas sincronizadas**, barra de progresso e reação luminosa no pedestal.
@@ -70,7 +70,7 @@ npm run build   # Gera ./dist pronto para GitHub Pages ou Cloudflare Pages
 - `?lang=en` / `?lang=es` / `?lang=pt` — força idioma inicial.
 - `?legend=placa-carlos-lopes` — abre diretamente uma lenda específica.
 - `?mode=preview` — força o modo de demonstração 3D (útil para apresentações).
-- `?mode=field` — esconde a barra superior de troca rápida para testes puros com Image Targets.
+- `?dev=1` — mostra a barra superior com todos os nomes para teste rápido.
 - `?cms=https://exemplo.pt/legends.json` — testa um catálogo CMS externo ao vivo.
 
 ## Publicação HTTPS & QR Code
